@@ -1,44 +1,809 @@
-use std::sync::LazyLock;
+use std::fmt::Write as _;
+const SAFE_URL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
+const HTML_TAGS: &[&str] = &[
+    "a",
+    "abbr",
+    "b",
+    "blockquote",
+    "br",
+    "button",
+    "cite",
+    "code",
+    "dd",
+    "del",
+    "details",
+    "dfn",
+    "div",
+    "dl",
+    "dt",
+    "em",
+    "figcaption",
+    "figure",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "i",
+    "iframe",
+    "img",
+    "ins",
+    "kbd",
+    "li",
+    "mark",
+    "ol",
+    "p",
+    "picture",
+    "pre",
+    "q",
+    "s",
+    "samp",
+    "section",
+    "small",
+    "source",
+    "span",
+    "strong",
+    "sub",
+    "summary",
+    "sup",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "time",
+    "tr",
+    "u",
+    "ul",
+    "var",
+    "video",
+];
+const SVG_SHAPES: &[&str] = &[
+    "path", "circle", "rect", "line", "ellipse", "polyline", "polygon",
+];
+const MATH_TAGS: &[&str] = &[
+    "math",
+    "semantics",
+    "annotation",
+    "mrow",
+    "mi",
+    "mn",
+    "mo",
+    "mtext",
+    "mspace",
+    "msub",
+    "msup",
+    "msubsup",
+    "mfrac",
+    "msqrt",
+    "mroot",
+    "mover",
+    "munder",
+    "munderover",
+    "mtable",
+    "mtr",
+    "mtd",
+    "mstyle",
+    "mpadded",
+    "mphantom",
+    "menclose",
+    "mmultiscripts",
+    "mprescripts",
+    "none",
+];
+const HTML_VOID: &[&str] = &["br", "hr", "img", "source"];
+const DROP_WITH_CONTENT: &[&str] = &[
+    "script",
+    "style",
+    "textarea",
+    "title",
+    "noscript",
+    "template",
+    "noembed",
+    "noframes",
+    "xmp",
+    "plaintext",
+    "object",
+    "embed",
+    "applet",
+];
+const GLOBAL_ATTRS: &[&str] = &[
+    "class",
+    "role",
+    "title",
+    "hidden",
+    "aria-hidden",
+    "aria-label",
+    "aria-selected",
+    "aria-describedby",
+];
+const SVG_ATTRS: &[&str] = &[
+    "xmlns",
+    "width",
+    "height",
+    "viewbox",
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "preserveaspectratio",
+    "d",
+    "cx",
+    "cy",
+    "r",
+    "x",
+    "y",
+    "rx",
+    "ry",
+    "x1",
+    "x2",
+    "y1",
+    "y2",
+    "points",
+];
+const MATH_ATTRS: &[&str] = &[
+    "xmlns",
+    "encoding",
+    "display",
+    "displaystyle",
+    "scriptlevel",
+    "mathvariant",
+    "mathcolor",
+    "mathbackground",
+    "mathsize",
+    "columnalign",
+    "columnlines",
+    "columnspacing",
+    "rowlines",
+    "rowspacing",
+    "rowalign",
+    "notation",
+    "accent",
+    "accentunder",
+    "fence",
+    "stretchy",
+    "minsize",
+    "maxsize",
+    "lspace",
+    "rspace",
+    "linethickness",
+    "voffset",
+    "depth",
+    "width",
+    "height",
+    "separator",
+    "symmetric",
+    "largeop",
+    "movablelimits",
+    "form",
+    "lquote",
+    "rquote",
+    "equalrows",
+    "equalcolumns",
+    "side",
+];
+const BOOLEAN_ATTRS: &[&str] = &[
+    "hidden",
+    "controls",
+    "playsinline",
+    "allowfullscreen",
+    "open",
+];
+const URL_ATTRS: &[&str] = &["href", "src", "srcset"];
+const NAMED_ENTITIES: &[(&str, char)] = &[
+    ("amp", '&'),
+    ("lt", '<'),
+    ("gt", '>'),
+    ("quot", '"'),
+    ("apos", '\''),
+    ("colon", ':'),
+    ("tab", '\t'),
+    ("newline", '\n'),
+    ("nbsp", '\u{a0}'),
+    ("sol", '/'),
+    ("lpar", '('),
+    ("rpar", ')'),
+    ("period", '.'),
+    ("comma", ','),
+    ("semi", ';'),
+    ("equals", '='),
+    ("num", '#'),
+    ("percnt", '%'),
+    ("excl", '!'),
+    ("quest", '?'),
+    ("lsqb", '['),
+    ("rsqb", ']'),
+];
 
-use rustc_hash::FxHashSet;
+fn tag_attrs(tag: &str) -> &'static [&'static str] {
+    match tag {
+        "a" => &["href", "target", "rel"],
+        "img" => &["src", "alt", "loading", "decoding", "width", "height"],
+        "source" => &["srcset", "type"],
+        "video" => &[
+            "src",
+            "controls",
+            "preload",
+            "playsinline",
+            "width",
+            "height",
+        ],
+        "iframe" => &["src", "loading", "allowfullscreen"],
+        "button" => &["type"],
+        "ol" => &["start"],
+        "td" | "th" => &["align", "colspan", "rowspan"],
+        "details" => &["open"],
+        "span" => &["style"],
+        "time" => &["datetime"],
+        _ => &[],
+    }
+}
 
-static ALLOWED_ATTRIBUTES: LazyLock<FxHashSet<&'static str>> = LazyLock::new(|| {
-    [
-        "aria-describedby",
-        "aria-hidden",
-        "aria-label",
-        "aria-selected",
-        "class",
-        "data-mdrs-chart",
-        "data-mdrs-source",
-        "data-mdrs-tab-key",
-        "data-mdrs-tab-label",
-        "hidden",
-        "stroke",
-        "stroke-linecap",
-        "stroke-linejoin",
-        "stroke-width",
-        "viewBox",
-        "width",
-        "role",
-        "title",
-        "fill",
-        "height",
-        "x",
-        "x1",
-        "x2",
-        "y",
-        "y1",
-        "y2",
-        "d",
-        "cx",
-        "cy",
-        "r",
-        "xmlns",
-    ]
-    .into_iter()
-    .collect()
-});
+fn is_word(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_'
+}
+
+pub(crate) fn decode_entities(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp..];
+        match decode_entity(rest) {
+            Some((ch, used)) => {
+                out.push(ch);
+                rest = &rest[used..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn decode_entity(text: &str) -> Option<(char, usize)> {
+    let body = &text[1..];
+    let semi = body.find(';')?;
+    let name = &body[..semi];
+    let used = semi + 2;
+    let code = if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
+        (1..=6)
+            .contains(&hex.len())
+            .then(|| u32::from_str_radix(hex, 16).ok())
+            .flatten()?
+    } else if let Some(dec) = name.strip_prefix('#') {
+        ((1..=7).contains(&dec.len()) && dec.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| dec.parse().ok())
+            .flatten()?
+    } else {
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return None;
+        }
+        let lower = name.to_ascii_lowercase();
+        return NAMED_ENTITIES
+            .iter()
+            .find(|(entity, _)| *entity == lower)
+            .map(|(_, ch)| (*ch, used));
+    };
+    (code > 0)
+        .then(|| char::from_u32(code))
+        .flatten()
+        .map(|ch| (ch, used))
+}
+
+pub(crate) fn sanitize_url(href: &str) -> Option<&str> {
+    let value = href.trim();
+    if value.contains(['\u{e000}', '\u{e001}']) {
+        return None;
+    }
+    let probe: String = decode_entities(value)
+        .chars()
+        .filter(|&ch| ch as u32 > 32 && ch as u32 != 127)
+        .collect();
+    let scheme_end = probe.find(':');
+    if let Some(end) = scheme_end {
+        let scheme = &probe[..end];
+        let mut chars = scheme.chars();
+        let is_scheme = chars.next().is_some_and(|ch| ch.is_ascii_alphabetic())
+            && chars.all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '+' | '.' | '-'));
+        if is_scheme && !SAFE_URL_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) {
+            return None;
+        }
+    }
+    Some(value)
+}
+
+fn escape_value(value: &str) -> String {
+    escape_html(value)
+}
+
+fn class_token_allowed(token: &str) -> bool {
+    let tail_ok = |suffix: &str, extra: &dyn Fn(char) -> bool| {
+        !suffix.is_empty() && suffix.chars().all(extra)
+    };
+    if token == "mdrs" || token == "katex" || token == "hljs" || token == "bi" {
+        return true;
+    }
+    if let Some(suffix) = token.strip_prefix("mdrs-") {
+        return suffix
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+            && suffix
+                .chars()
+                .last()
+                .is_some_and(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit());
+    }
+    if let Some(suffix) = token
+        .strip_prefix("katex-")
+        .or_else(|| token.strip_prefix("hljs-"))
+    {
+        return tail_ok(suffix, &|ch| is_word(ch) || ch == '-');
+    }
+    if let Some(suffix) = token.strip_prefix("language-") {
+        return tail_ok(suffix, &|ch| {
+            is_word(ch) || matches!(ch, '+' | '#' | '.' | '-')
+        });
+    }
+    if let Some(suffix) = token.strip_prefix("bi-") {
+        return tail_ok(suffix, &|ch| {
+            ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-'
+        });
+    }
+    false
+}
+
+fn class_token_forbidden(token: &str) -> bool {
+    if matches!(token, "fixed" | "absolute" | "sticky") {
+        return true;
+    }
+    if token.starts_with("z-") && token.len() > 2 {
+        return true;
+    }
+    let token = token.strip_prefix('-').unwrap_or(token);
+    ["inset", "top", "left", "right", "bottom", "start", "end"]
+        .iter()
+        .any(|word| {
+            token
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.is_empty() || (rest.len() > 1 && rest.starts_with('-')))
+        })
+}
+
+fn safe_class(value: &str, in_katex: bool) -> String {
+    value
+        .split_whitespace()
+        .filter(|token| {
+            if in_katex {
+                token.chars().all(|ch| is_word(ch) || ch == '-') && !class_token_forbidden(token)
+            } else {
+                class_token_allowed(token)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn is_katex_root(value: &str) -> bool {
+    value
+        .split_whitespace()
+        .any(|token| token == "katex" || token == "katex-display")
+}
+
+fn style_declaration_allowed(part: &str) -> bool {
+    let lower = part.to_ascii_lowercase();
+    if let Some(rest) = lower.strip_prefix("position:") {
+        return rest.trim_start() == "relative";
+    }
+    let Some((property, value)) = lower.split_once(':') else {
+        return false;
+    };
+    let sides = |base: &str| {
+        property == base
+            || ["left", "right", "top", "bottom"].iter().any(|side| {
+                property
+                    .strip_prefix(base)
+                    .and_then(|r| r.strip_prefix('-'))
+                    == Some(side)
+            })
+    };
+    let property_ok = matches!(
+        property,
+        "height"
+            | "width"
+            | "min-width"
+            | "max-width"
+            | "top"
+            | "bottom"
+            | "left"
+            | "right"
+            | "vertical-align"
+            | "color"
+    ) || sides("margin")
+        || sides("padding")
+        || ["top", "bottom", "left", "right"]
+            .iter()
+            .any(|side| property == format!("border-{side}-width"));
+    property_ok
+        && !value.is_empty()
+        && value
+            .chars()
+            .all(|ch| is_word(ch) || ch.is_whitespace() || "-+.#%(),".contains(ch))
+}
+
+fn safe_style(value: &str) -> String {
+    let declarations: Vec<&str> = value
+        .split(';')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if declarations
+        .iter()
+        .all(|part| style_declaration_allowed(part))
+    {
+        declarations.join(";")
+    } else {
+        String::new()
+    }
+}
+
+fn is_media_url(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with('/')
+        || !value.contains(':')
+}
+
+fn embed_src_allowed(url: &str) -> bool {
+    let id_ok = |id: &str| !id.is_empty() && id.chars().all(|ch| is_word(ch) || ch == '-');
+    if let Some(id) = url.strip_prefix("https://www.youtube.com/embed/") {
+        return id_ok(id);
+    }
+    url.strip_prefix("https://codepen.io/").is_some_and(|rest| {
+        let rest = rest.strip_suffix("?default-tab=result").unwrap_or(rest);
+        rest.split_once("/embed/")
+            .is_some_and(|(user, pen)| id_ok(user) && id_ok(pen))
+    })
+}
+
+fn id_allowed(value: &str) -> bool {
+    value.strip_prefix("mdrs-").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|ch| is_word(ch) || matches!(ch, '%' | '.' | '-'))
+    })
+}
+
+fn allowed_attr(tag: &str, name: &str) -> bool {
+    if GLOBAL_ATTRS.contains(&name) || name == "id" || is_data_attr(name) {
+        return true;
+    }
+    if tag_attrs(tag).contains(&name) {
+        return true;
+    }
+    if tag == "svg" || SVG_SHAPES.contains(&tag) {
+        return SVG_ATTRS.contains(&name);
+    }
+    MATH_TAGS.contains(&tag) && MATH_ATTRS.contains(&name)
+}
+
+fn is_data_attr(name: &str) -> bool {
+    name.strip_prefix("data-mdrs-").is_some_and(|rest| {
+        rest.chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_lowercase())
+            && rest.chars().all(|ch| ch.is_ascii_lowercase() || ch == '-')
+    })
+}
+
+fn is_name_char(ch: char) -> bool {
+    !ch.is_whitespace() && !matches!(ch, '"' | '\'' | '<' | '>' | '/' | '=')
+}
+
+fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
+    let mut attrs = Vec::new();
+    let mut rest = source;
+    loop {
+        let Some(start) = rest.find(is_name_char) else {
+            return attrs;
+        };
+        rest = &rest[start..];
+        let name_end = rest.find(|ch| !is_name_char(ch)).unwrap_or(rest.len());
+        let name = rest[..name_end].to_owned();
+        rest = &rest[name_end..];
+        let after_space = rest.trim_start();
+        let mut value = None;
+        if let Some(after_eq) = after_space.strip_prefix('=') {
+            let after_eq = after_eq.trim_start();
+            let quoted = |quote: char| {
+                after_eq.strip_prefix(quote).and_then(|inner| {
+                    inner
+                        .find(quote)
+                        .map(|end| (inner[..end].to_owned(), &inner[end + 1..]))
+                })
+            };
+            if let Some((inner, tail)) = quoted('"').or_else(|| quoted('\'')) {
+                value = Some(inner);
+                rest = tail;
+            } else {
+                let end = after_eq
+                    .find(|ch: char| ch.is_whitespace() || "\"'=<>`".contains(ch))
+                    .unwrap_or(after_eq.len());
+                if end > 0 {
+                    value = Some(after_eq[..end].to_owned());
+                    rest = &after_eq[end..];
+                }
+            }
+        }
+        attrs.push((name, value));
+    }
+}
+
+struct Cleaned {
+    attrs: String,
+    drop: bool,
+    katex: bool,
+}
+
+fn clean_attrs(tag: &str, source: &str, in_katex: bool) -> Cleaned {
+    let mut seen: Vec<String> = Vec::new();
+    let mut katex = in_katex;
+    let mut out = String::new();
+    let mut target = false;
+    for (name, value) in parse_attrs(source) {
+        let name = name.to_ascii_lowercase();
+        if seen.contains(&name) || name.starts_with("on") || !allowed_attr(tag, &name) {
+            continue;
+        }
+        seen.push(name.clone());
+        let raw = decode_entities(value.as_deref().unwrap_or(""));
+        if BOOLEAN_ATTRS.contains(&name.as_str()) {
+            out.push(' ');
+            out.push_str(&name);
+        } else if URL_ATTRS.contains(&name.as_str()) {
+            let Some(url) = sanitize_url(&raw) else {
+                continue;
+            };
+            if name == "src" && tag != "iframe" && !is_media_url(url) {
+                continue;
+            }
+            if tag == "iframe" && !embed_src_allowed(url) {
+                return Cleaned {
+                    attrs: String::new(),
+                    drop: true,
+                    katex,
+                };
+            }
+            let _ = write!(out, " {name}=\"{}\"", escape_value(url));
+        } else if name == "class" {
+            katex = katex || is_katex_root(&raw);
+            let value = safe_class(&raw, katex);
+            if !value.is_empty() {
+                let _ = write!(out, " class=\"{}\"", escape_value(&value));
+            }
+        } else if name == "style" {
+            let value = safe_style(&raw);
+            if !value.is_empty() {
+                let _ = write!(out, " style=\"{}\"", escape_value(&value));
+            }
+        } else if name == "id" {
+            if id_allowed(&raw) {
+                let _ = write!(out, " id=\"{}\"", escape_value(&raw));
+            }
+        } else if name == "target" {
+            target = target || raw == "_blank";
+        } else if name == "rel" {
+        } else if name == "type" && tag == "button" {
+            out.push_str(" type=\"button\"");
+        } else if name == "role" {
+            if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_lowercase()) {
+                let _ = write!(out, " role=\"{raw}\"");
+            }
+        } else {
+            let canonical = match name.as_str() {
+                "viewbox" => "viewBox",
+                "preserveaspectratio" => "preserveAspectRatio",
+                other => other,
+            };
+            let _ = write!(out, " {canonical}=\"{}\"", escape_value(&raw));
+        }
+    }
+    if tag == "a" && target {
+        out.push_str(" target=\"_blank\" rel=\"noopener noreferrer\"");
+    }
+    if tag == "iframe" && !seen.iter().any(|name| name == "src") {
+        return Cleaned {
+            attrs: String::new(),
+            drop: true,
+            katex,
+        };
+    }
+    Cleaned {
+        attrs: out,
+        drop: false,
+        katex,
+    }
+}
+
+fn tag_name_len(text: &str) -> usize {
+    let mut chars = text.char_indices();
+    match chars.next() {
+        Some((_, ch)) if ch.is_ascii_alphabetic() => {}
+        _ => return 0,
+    }
+    chars
+        .find(|(_, ch)| !(ch.is_ascii_alphanumeric() || *ch == ':' || *ch == '-'))
+        .map_or(text.len(), |(index, _)| index)
+}
+
+fn match_close_tag(text: &str) -> Option<(String, usize)> {
+    let body = text.strip_prefix("</")?;
+    let len = tag_name_len(body);
+    if len == 0 {
+        return None;
+    }
+    let after = body[len..].trim_start();
+    after.strip_prefix('>')?;
+    Some((
+        body[..len].to_ascii_lowercase(),
+        text.len() - after.len() + 1,
+    ))
+}
+
+fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
+    let body = text.strip_prefix('<')?;
+    let len = tag_name_len(body);
+    if len == 0 {
+        return None;
+    }
+    let name = body[..len].to_ascii_lowercase();
+    let mut rest = &body[len..];
+    let attrs_start = rest;
+    loop {
+        let trimmed = rest.trim_start();
+        if trimmed.len() == rest.len() || trimmed.is_empty() || !trimmed.starts_with(is_name_char) {
+            break;
+        }
+        let name_end = trimmed
+            .find(|ch| !is_name_char(ch))
+            .unwrap_or(trimmed.len());
+        let mut after = &trimmed[name_end..];
+        let spaced = after.trim_start();
+        if let Some(after_eq) = spaced.strip_prefix('=') {
+            let after_eq = after_eq.trim_start();
+            if let Some(quote) = after_eq
+                .chars()
+                .next()
+                .filter(|ch| *ch == '"' || *ch == '\'')
+            {
+                let end = after_eq[1..].find(quote)?;
+                after = &after_eq[end + 2..];
+            } else {
+                let end = after_eq
+                    .find(|ch: char| ch.is_whitespace() || "\"'=<>`".contains(ch))
+                    .unwrap_or(after_eq.len());
+                if end == 0 {
+                    return None;
+                }
+                after = &after_eq[end..];
+            }
+        }
+        rest = after;
+    }
+    let attrs = attrs_start[..attrs_start.len() - rest.len()].to_owned();
+    let rest = rest.trim_start();
+    let (self_closing, rest) = match rest.strip_prefix('/') {
+        Some(tail) => (true, tail),
+        None => (false, rest),
+    };
+    rest.strip_prefix('>')?;
+    let used = text.len() - rest.len() + 1;
+    Some((name, attrs, self_closing, used))
+}
+
+fn skip_element(html: &str, index: usize, tag: &str) -> usize {
+    let lower = html[index..].to_ascii_lowercase();
+    let needle = format!("</{tag}");
+    let mut from = 0;
+    while let Some(found) = lower[from..].find(&needle) {
+        let start = from + found;
+        let after = lower[start + needle.len()..].trim_start();
+        if after.starts_with('>') {
+            return index + lower.len() - after.len() + 1;
+        }
+        from = start + needle.len();
+    }
+    html.len()
+}
+
+fn is_allowed_tag(tag: &str) -> bool {
+    HTML_TAGS.contains(&tag)
+        || tag == "svg"
+        || SVG_SHAPES.contains(&tag)
+        || MATH_TAGS.contains(&tag)
+}
+
+pub(crate) fn sanitize_html(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut open: Vec<(String, bool)> = Vec::new();
+    let mut index = 0;
+    while index < html.len() {
+        let Some(lt) = html[index..].find('<').map(|offset| index + offset) else {
+            out.push_str(&html[index..]);
+            break;
+        };
+        out.push_str(&html[index..lt]);
+        index = lt;
+        let rest = &html[index..];
+        if let Some(comment) = rest.strip_prefix("<!--") {
+            index = comment
+                .find("-->")
+                .map_or(html.len(), |end| index + 4 + end + 3);
+            continue;
+        }
+        if rest[1..].starts_with(['!', '?']) {
+            index = rest.find('>').map_or(html.len(), |end| index + end + 1);
+            continue;
+        }
+        if let Some((tag, used)) = match_close_tag(rest) {
+            index += used;
+            if let Some(position) = open.iter().rposition(|(name, _)| *name == tag) {
+                while open.len() > position {
+                    let (name, _) = open.pop().expect("open element");
+                    let _ = write!(out, "</{name}>");
+                }
+            }
+            continue;
+        }
+        let Some((tag, attrs, self_closing, used)) = match_open_tag(rest) else {
+            out.push_str("&lt;");
+            index += 1;
+            continue;
+        };
+        index += used;
+        if DROP_WITH_CONTENT.contains(&tag.as_str()) {
+            if tag == "plaintext" {
+                index = html.len();
+            } else if !self_closing {
+                index = skip_element(html, index, &tag);
+            }
+            continue;
+        }
+        if !is_allowed_tag(&tag) {
+            continue;
+        }
+        let in_katex = open.last().is_some_and(|(_, katex)| *katex);
+        let cleaned = clean_attrs(&tag, &attrs, in_katex);
+        if cleaned.drop {
+            if !self_closing {
+                index = skip_element(html, index, &tag);
+            }
+            continue;
+        }
+        if SVG_SHAPES.contains(&tag.as_str()) {
+            let _ = write!(out, "<{tag}{}/>", cleaned.attrs);
+        } else if HTML_VOID.contains(&tag.as_str()) {
+            let _ = write!(out, "<{tag}{}>", cleaned.attrs);
+        } else if self_closing {
+            let _ = write!(out, "<{tag}{}></{tag}>", cleaned.attrs);
+        } else {
+            let _ = write!(out, "<{tag}{}>", cleaned.attrs);
+            open.push((tag, cleaned.katex));
+        }
+    }
+    while let Some((name, _)) = open.pop() {
+        let _ = write!(out, "</{name}>");
+    }
+    out
+}
 
 pub(crate) fn escape_html(value: &str) -> String {
     let mut output = String::with_capacity(value.len());
@@ -52,31 +817,6 @@ pub(crate) fn escape_html(value: &str) -> String {
             _ => output.push(ch),
         }
     }
-    output
-}
-
-pub(crate) fn sanitize_html(html: &str) -> String {
-    let mut sanitizer = ammonia::Builder::default();
-    sanitizer.add_tags(&["svg", "path", "rect", "line", "circle"]);
-    sanitizer.add_generic_attributes(&*ALLOWED_ATTRIBUTES);
-    filter_classes(&sanitizer.clean(html).to_string())
-}
-
-fn filter_classes(html: &str) -> String {
-    let mut output = String::with_capacity(html.len());
-    let mut remaining = html;
-    while let Some(start) = remaining.find('<') {
-        output.push_str(&remaining[..start]);
-        let Some(relative_end) = tag_close_offset(&remaining[start..]) else {
-            output.push_str(&remaining[start..]);
-            return output;
-        };
-        let end = start + relative_end + 1;
-        let tag = &remaining[start..end];
-        output.push_str(&filter_tag_classes(tag));
-        remaining = &remaining[end..];
-    }
-    output.push_str(remaining);
     output
 }
 
@@ -161,63 +901,6 @@ pub(crate) fn tag_close_offset(tag: &str) -> Option<usize> {
     None
 }
 
-fn filter_tag_classes(tag: &str) -> String {
-    let Some(class_start) = tag.find("class=\"") else {
-        return tag.to_owned();
-    };
-    let value_start = class_start + "class=\"".len();
-    let Some(relative_end) = tag[value_start..].find('"') else {
-        return tag.to_owned();
-    };
-    let value_end = value_start + relative_end;
-
-    let mut allowed = String::new();
-    for class in tag[value_start..value_end].split_ascii_whitespace() {
-        if allowed_class(class) {
-            if !allowed.is_empty() {
-                allowed.push(' ');
-            }
-            allowed.push_str(class);
-        }
-    }
-
-    let mut output = String::with_capacity(tag.len());
-    let before = &tag[..class_start];
-    if allowed.is_empty() {
-        output.push_str(before.trim_end());
-    } else {
-        output.push_str(before);
-        output.push_str("class=\"");
-        output.push_str(&allowed);
-        output.push('"');
-    }
-    output.push_str(&tag[value_end + 1..]);
-    output
-}
-
-fn allowed_class(class: &str) -> bool {
-    if matches!(class, "mdrs" | "katex" | "hljs" | "bi") {
-        return true;
-    }
-    if let Some(suffix) = class.strip_prefix("mdrs-") {
-        return valid_class_suffix(suffix);
-    }
-    ["katex-", "hljs-", "language-", "bi-"]
-        .iter()
-        .any(|prefix| class.strip_prefix(prefix).is_some_and(valid_class_suffix))
-}
-
-fn valid_class_suffix(suffix: &str) -> bool {
-    !suffix.is_empty()
-        && suffix.chars().all(|character| {
-            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
-        })
-        && suffix
-            .chars()
-            .last()
-            .is_some_and(|character| character.is_ascii_alphanumeric())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,10 +942,11 @@ mod tests {
     }
 
     #[test]
-    fn removes_empty_class_attribute_without_leaving_double_space() {
-        let html = filter_tag_classes(r#"<div class="arbitrary">text"#);
-        assert!(!html.contains("class="));
-        assert!(!html.contains("  "));
+    fn removes_empty_class_attribute() {
+        assert_eq!(
+            sanitize_html(r#"<div class="arbitrary">text</div>"#),
+            "<div>text</div>"
+        );
     }
 
     #[test]
@@ -271,10 +955,9 @@ mod tests {
     }
 
     #[test]
-    fn keeps_unterminated_tags_when_filtering_classes() {
-        assert_eq!(filter_classes("a <div class=\"mdrs"), "a <div class=\"mdrs");
-        assert_eq!(filter_tag_classes("<div class=\"mdrs"), "<div class=\"mdrs");
-        assert_eq!(filter_classes("a < b"), "a < b");
+    fn escapes_stray_angle_brackets_and_closes_open_elements() {
+        assert_eq!(sanitize_html("a < b"), "a &lt; b");
+        assert_eq!(sanitize_html("<div><p>x"), "<div><p>x</p></div>");
     }
 
     #[test]
@@ -293,5 +976,20 @@ mod tests {
             None
         );
         assert_eq!(tag_close_offset("<a title=\"x>"), None);
+    }
+
+    #[test]
+    fn drops_unknown_classes_without_a_double_space() {
+        let html = sanitize_html(r#"<div class="arbitrary" title="t">text</div>"#);
+        assert!(!html.contains("class="));
+        assert!(!html.contains("  "));
+    }
+
+    #[test]
+    fn survives_unterminated_tags_and_bare_angle_brackets() {
+        for input in ["a <div class=\"mdrs", "<div class=\"mdrs", "a < b"] {
+            let html = sanitize_html(input);
+            assert!(!html.contains("<div"), "{input:?} -> {html:?}");
+        }
     }
 }

@@ -14,6 +14,7 @@ mod sanitize;
 mod bindings;
 
 mod headings;
+mod inline;
 #[cfg(test)]
 mod oracle_tests;
 /// The file extension used by MDRS documents, without the leading dot.
@@ -130,10 +131,7 @@ fn html_with_options(markdown: &str, options: &RenderOptions) -> Result<String, 
     check_rendered_output_size(&html)?;
     let html = markdown::restore_extensions(&html)?;
     check_rendered_output_size(&html)?;
-    let sanitized = markdown::mark_references(&sanitize::sanitize_html(&html));
-    Ok(markdown::add_external_link_attributes(
-        &sanitized, &resolved,
-    ))
+    Ok(markdown::mark_references(&sanitize::sanitize_html(&html)))
 }
 
 /// Renders Markdown with JSON data available to MDRS definitions and expressions.
@@ -163,10 +161,7 @@ fn html_with_data(
     check_rendered_output_size(&html)?;
     let html = markdown::restore_extensions(&html)?;
     check_rendered_output_size(&html)?;
-    let sanitized = markdown::mark_references(&sanitize::sanitize_html(&html));
-    Ok(markdown::add_external_link_attributes(
-        &sanitized, &resolved,
-    ))
+    Ok(markdown::mark_references(&sanitize::sanitize_html(&html)))
 }
 
 /// Renders a page, assigning MDRS-prefixed heading IDs and resolving local hash links.

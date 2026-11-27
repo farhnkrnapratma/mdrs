@@ -8,7 +8,6 @@ use serde_json::Value;
 
 use crate::RenderError;
 use crate::RenderOptions;
-use crate::sanitize::{find_attr_value_start, tag_close_offset};
 
 use crate::containers;
 
@@ -414,15 +413,17 @@ const PARSER_OPTIONS: Options = Options::from_bits_truncate(
         | Options::ENABLE_FOOTNOTES.bits()
         | Options::ENABLE_STRIKETHROUGH.bits()
         | Options::ENABLE_TASKLISTS.bits()
-        | Options::ENABLE_SMART_PUNCTUATION.bits()
         | Options::ENABLE_MATH.bits(),
 );
 
 pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions) -> String {
     let parser = Parser::new_ext(markdown, PARSER_OPTIONS);
     let mut output = String::new();
-    html::push_html(&mut output, parser);
-    add_external_link_attributes(&output, options)
+    html::push_html(
+        &mut output,
+        crate::inline::map_inline(parser, options).into_iter(),
+    );
+    output
 }
 
 pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
@@ -794,162 +795,9 @@ fn preprocess_extensions(source: &str) -> String {
     output.join("\n")
 }
 
-pub(crate) fn add_external_link_attributes(html: &str, options: &ResolvedOptions) -> String {
-    let mut output = String::with_capacity(html.len());
-    let mut remaining = html;
-
-    while let Some(start) = remaining.find("<a ") {
-        output.push_str(&remaining[..start]);
-        let tag_end = match tag_close_offset(&remaining[start..]) {
-            Some(offset) => start + offset + 1,
-            None => {
-                output.push_str(&remaining[start..]);
-                return output;
-            }
-        };
-        let tag = &remaining[start..tag_end];
-        let href = find_attr_value_start(tag, "href")
-            .and_then(|vs| tag[vs..].find('"').map(|end| &tag[vs..vs + end]));
-        if let Some(href) = href
-            && let Ok(url) = url::Url::parse(
-                if href.contains("&amp;") {
-                    href.replace("&amp;", "&")
-                } else {
-                    href.to_owned()
-                }
-                .as_str(),
-            )
-            && matches!(url.scheme(), "http" | "https")
-            && !options
-                .internal_origins
-                .contains(&url.origin().ascii_serialization())
-        {
-            output.push_str(&decorate_external_link(tag));
-        } else {
-            output.push_str(tag);
-        }
-        remaining = &remaining[tag_end..];
-    }
-
-    output.push_str(remaining);
-    output
-}
-
-fn tag_has_attrs(tag: &str, a: &str, b: &str) -> (bool, bool) {
-    (
-        find_attr_value_start(tag, a).is_some(),
-        find_attr_value_start(tag, b).is_some(),
-    )
-}
-
-fn decorate_external_link(tag: &str) -> String {
-    let close = tag.len().saturating_sub(1);
-    let attrs_end = if tag.ends_with('>') { close } else { tag.len() };
-
-    let mut out = String::with_capacity(tag.len() + 64);
-
-    if let Some(value_start) = find_attr_value_start(tag, "class") {
-        if let Some(rel_end) = tag[value_start..].find('"') {
-            let value_end = value_start + rel_end;
-            let existing = &tag[value_start..value_end];
-            let has_class = existing
-                .split_ascii_whitespace()
-                .any(|c| c == "mdrs-external-link");
-            out.push_str(&tag[..value_end]);
-            if !has_class {
-                out.push_str(" mdrs-external-link");
-            }
-            out.push_str(&tag[value_end..attrs_end]);
-        } else {
-            out.push_str(&tag[..attrs_end]);
-        }
-    } else {
-        out.push_str(&tag[..attrs_end]);
-        out.push_str(" class=\"mdrs-external-link\"");
-    }
-
-    let (has_target, has_rel) = tag_has_attrs(tag, "target", "rel");
-    if !has_target {
-        out.push_str(" target=\"_blank\"");
-    }
-    if !has_rel {
-        out.push_str(" rel=\"noopener noreferrer\"");
-    }
-
-    if tag.ends_with('>') {
-        out.push('>');
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn does_not_truncate_anchor_tag_at_gt_inside_attribute_value() {
-        let options = ResolvedOptions {
-            internal_origins: vec![],
-        };
-        let html = add_external_link_attributes(
-            r#"<a href="https://example.com/" title="a>b">link</a>"#,
-            &options,
-        );
-        assert!(html.contains("target=\"_blank\""));
-        assert!(html.contains("noopener"));
-    }
-
-    #[test]
-    fn does_not_skip_target_attr_when_another_attr_value_contains_target_eq() {
-        let tag = r#"<a href="https://x.com/" title="target=\"foo\"">"#;
-        let decorated = decorate_external_link(tag);
-        assert!(decorated.contains("target=\"_blank\""));
-    }
-
-    #[test]
-    fn adds_rel_when_single_quoted_attr_value_contains_rel_eq() {
-        let tag = r#"<a href="https://x.com/" title='rel="nofollow"'>"#;
-        let decorated = decorate_external_link(tag);
-        assert!(decorated.contains("rel=\"noopener noreferrer\""));
-    }
-
-    #[test]
-    fn does_not_match_class_attr_inside_another_attrs_value() {
-        let tag = r#"<a href="https://x.com/" data-x='class="foo"'>"#;
-        let decorated = decorate_external_link(tag);
-        assert!(decorated.contains("class=\"mdrs-external-link\""));
-    }
-
-    #[test]
-    fn does_not_match_href_attr_inside_another_attrs_value() {
-        let options = ResolvedOptions {
-            internal_origins: vec![],
-        };
-        let html = add_external_link_attributes(
-            r#"<a title='href="https://evil.com/"' href="https://real.com/">link</a>"#,
-            &options,
-        );
-        assert!(html.contains("target=\"_blank\""));
-        assert!(html.contains("https://real.com/"));
-    }
-
-    #[test]
-    fn does_not_skip_target_attr_when_single_quoted_value_contains_target_eq() {
-        let tag = r#"<a href="https://x.com/" title='target="foo"'>"#;
-        let decorated = decorate_external_link(tag);
-        assert!(decorated.contains("target=\"_blank\""));
-    }
-
-    #[test]
-    fn decorate_external_link_builds_tag_without_double_shift() {
-        let tag = r#"<a href="https://x.com/">"#;
-        let decorated = decorate_external_link(tag);
-        assert!(decorated.contains("mdrs-external-link"));
-        assert!(decorated.contains("target=\"_blank\""));
-        assert!(decorated.contains("rel=\"noopener noreferrer\""));
-        assert!(decorated.ends_with('>'));
-        assert_eq!(decorated.matches('>').count(), 1);
-    }
 
     #[test]
     fn strips_only_closed_frontmatter() {
@@ -1179,27 +1027,6 @@ mod tests {
         assert!(output.contains("<pre class=\"mdrs-verbatim\"><code>:::</code></pre>"));
         assert!(output.contains("**raw**"));
         assert!(preprocess_extensions(":::embed nothing").contains("data-mdrs-embed-url=\"\""));
-    }
-
-    #[test]
-    fn decorates_links_in_every_shape() {
-        let options = ResolvedOptions::new(&RenderOptions {
-            internal_origins: vec!["https://own.test".to_owned(), "not a url".to_owned()],
-            ..RenderOptions::default()
-        });
-        let html = "<a href=\"https://x.test/?a=1&amp;b=2\" class=\"c\">x</a>\
-<a href=\"https://x.test/\" class=\"mdrs-external-link\" target=\"_self\" rel=\"me\">y</a>\
-<a href=\"https://own.test/\">own</a><a href=\"/rel\">rel</a><a name=\"n\">anchor</a>";
-        let output = add_external_link_attributes(html, &options);
-        assert!(output.contains("class=\"c mdrs-external-link\""));
-        assert_eq!(output.matches("mdrs-external-link").count(), 2);
-        assert!(output.contains("<a href=\"https://own.test/\">"));
-        let open = "<a href=\"https://x.test/\" title=\"x";
-        assert_eq!(add_external_link_attributes(open, &options), open);
-        assert!(
-            decorate_external_link("<a href=\"https://x.test/\" class=\"a").starts_with("<a href")
-        );
-        assert!(!decorate_external_link("<a href=\"https://x.test/\"").ends_with('>'));
     }
 
     #[test]
