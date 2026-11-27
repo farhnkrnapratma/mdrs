@@ -421,7 +421,8 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
     let mut output = String::new();
     html::push_html(
         &mut output,
-        crate::inline::map_inline(parser, options).into_iter(),
+        crate::inline::map_inline(pulldown_cmark::TextMergeStream::new(parser), options)
+            .into_iter(),
     );
     output
 }

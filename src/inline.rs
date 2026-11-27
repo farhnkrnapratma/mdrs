@@ -102,6 +102,7 @@ pub(crate) fn map_inline<'a>(
     let mut out = Vec::new();
     let mut links = Vec::new();
     let mut image: Option<(String, String, String)> = None;
+    let mut code_block = false;
     for event in events {
         if let Some((_, alt, _)) = image.as_mut() {
             match event {
@@ -151,8 +152,258 @@ pub(crate) fn map_inline<'a>(
             }) => {
                 image = Some((dest_url.to_string(), String::new(), title.to_string()));
             }
+            Event::Start(Tag::CodeBlock(kind)) => {
+                code_block = true;
+                out.push(Event::Start(Tag::CodeBlock(kind)));
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                code_block = false;
+                out.push(Event::End(TagEnd::CodeBlock));
+            }
+            Event::Text(text) if links.is_empty() && !code_block => {
+                autolink(&text, options, &mut out)
+            }
             other => out.push(other),
         }
     }
     out
+}
+
+fn is_email_local(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
+}
+
+fn is_domain_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_')
+}
+
+fn email_at(text: &str, start: usize) -> Option<usize> {
+    let local = text[start..].find(|ch| !is_email_local(ch))? + start;
+    if local == start || !text[local..].starts_with('@') {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    let mut index = local + 1;
+    let label = text[index..]
+        .find(|ch| !is_domain_char(ch))
+        .map_or(text.len(), |end| index + end);
+    if label == index {
+        return None;
+    }
+    index = label;
+    let mut end = None;
+    while bytes.get(index) == Some(&b'.') {
+        let segment_end = text[index + 1..]
+            .find(|ch| !is_domain_char(ch))
+            .map_or(text.len(), |offset| index + 1 + offset);
+        let segment = &text[index + 1..segment_end];
+        let Some(last) = segment.rfind(|ch: char| ch.is_ascii_alphanumeric()) else {
+            break;
+        };
+        end = Some(index + 1 + last + 1);
+        if last + 1 < segment.len() {
+            break;
+        }
+        index = segment_end;
+    }
+    let end = end?;
+    (!matches!(bytes.get(end), Some(b'-' | b'_'))).then_some(end)
+}
+
+fn backpedal(mut candidate: &str) -> &str {
+    loop {
+        let trimmed = backpedal_once(candidate);
+        if trimmed.len() == candidate.len() {
+            return candidate;
+        }
+        candidate = trimmed;
+    }
+}
+
+fn backpedal_once(candidate: &str) -> &str {
+    let chars: Vec<(usize, char)> = candidate.char_indices().collect();
+    let len = chars.len();
+    let offset = |position: usize| {
+        chars
+            .get(position)
+            .map_or(candidate.len(), |(index, _)| *index)
+    };
+    let trailing_entity = |position: usize| {
+        let rest = &candidate[offset(position) + 1..];
+        rest.strip_suffix(';').is_some_and(|name| {
+            !name.is_empty() && name.chars().all(|ch| ch.is_ascii_alphanumeric())
+        })
+    };
+    let mut reach = vec![false; len + 1];
+    reach[0] = true;
+    let mut best = 0;
+    for start in 0..len {
+        if !reach[start] {
+            continue;
+        }
+        let ch = chars[start].1;
+        if !"?!.,:;*_'\"~()&".contains(ch) {
+            let mut end = start;
+            while end < len && !"?!.,:;*_'\"~()&".contains(chars[end].1) {
+                end += 1;
+                reach[end] = true;
+            }
+        } else if ch == '(' {
+            if let Some(close) = (start + 1..len).find(|&position| chars[position].1 == ')') {
+                reach[close + 1] = true;
+            }
+        } else if ch == '&' && !trailing_entity(start) {
+            reach[start + 1] = true;
+        }
+        if "?!.,:;*_'\"~)".contains(ch) {
+            let mut end = start;
+            while end < len && "?!.,:;*_'\"~)".contains(chars[end].1) {
+                end += 1;
+                if end != len {
+                    reach[end] = true;
+                }
+            }
+        }
+        best = best.max(
+            (start + 1..=len)
+                .filter(|&position| reach[position])
+                .max()
+                .unwrap_or(0),
+        );
+    }
+    &candidate[..offset(best)]
+}
+
+fn url_at(text: &str, start: usize) -> Option<(usize, String)> {
+    let rest = &text[start..];
+    let prefix = ["https://", "http://", "ftp://", "www."]
+        .into_iter()
+        .find(|prefix| {
+            rest.get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+        })?;
+    let body = &rest[prefix.len()..];
+    let host = body
+        .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '-' || ch == '.'))
+        .unwrap_or(body.len());
+    if host == 0 || body.starts_with('.') {
+        return None;
+    }
+    let tail = body[host..]
+        .find(|ch: char| ch.is_whitespace() || ch == '<')
+        .map_or(body.len(), |end| host + end);
+    let candidate = backpedal(&rest[..prefix.len() + tail]);
+    if candidate.len() <= prefix.len() {
+        return None;
+    }
+    let href = if prefix.eq_ignore_ascii_case("www.") {
+        format!("http://{candidate}")
+    } else {
+        candidate.to_owned()
+    };
+    Some((start + candidate.len(), href))
+}
+
+fn link_html(href: &str, text: &str, options: &ResolvedOptions) -> String {
+    let href = sanitize_url(href).unwrap_or("#");
+    let text = escape_html(text);
+    if is_external(href, options) {
+        format!(
+            "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"mdrs-external-link\">{text}{EXTERNAL_LINK_SVG}</a>",
+            escape_url(href)
+        )
+    } else {
+        format!("<a href=\"{}\">{text}</a>", escape_url(href))
+    }
+}
+
+pub(crate) fn autolink<'a>(text: &str, options: &ResolvedOptions, out: &mut Vec<Event<'a>>) {
+    let mut plain = 0;
+    let mut index = 0;
+    while index < text.len() {
+        let previous = text[..index].chars().next_back();
+        let found = url_at(text, index).or_else(|| {
+            previous
+                .is_none_or(|ch| !is_email_local(ch))
+                .then(|| email_at(text, index))
+                .flatten()
+                .map(|end| (end, format!("mailto:{}", &text[index..end])))
+        });
+        match found {
+            Some((end, href)) => {
+                if plain < index {
+                    out.push(Event::Text(CowStr::from(text[plain..index].to_owned())));
+                }
+                out.push(Event::InlineHtml(CowStr::from(link_html(
+                    &href,
+                    &text[index..end],
+                    options,
+                ))));
+                index = end;
+                plain = end;
+            }
+            None => index += text[index..].chars().next().map_or(1, char::len_utf8),
+        }
+    }
+    if plain < text.len() {
+        out.push(Event::Text(CowStr::from(text[plain..].to_owned())));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{RenderOptions, render_markdown};
+
+    #[test]
+    fn autolinks_bare_urls_and_emails_outside_code() {
+        let html = render_markdown(
+            "Visit https://example.com/a_(b)?, www.example.org. or mail a.b+c@ex-ample.co.uk!\n\n```\nhttps://example.com\n```\n\n`https://example.com`",
+        )
+        .expect("render");
+        assert!(html.contains("<a href=\"https://example.com/a_(b)\""));
+        assert!(html.contains("<a href=\"http://www.example.org\""));
+        assert!(html.contains("<a href=\"mailto:a.b+c@ex-ample.co.uk\">a.b+c@ex-ample.co.uk</a>!"));
+        assert!(html.contains("<pre><code>https://example.com\n</code></pre>"));
+        assert!(html.contains("<code>https://example.com</code>"));
+    }
+
+    #[test]
+    fn leaves_text_that_only_looks_like_a_link() {
+        let html =
+            render_markdown("www. and https://. and x@y and a@b.c_ and z@q.").expect("render");
+        assert!(!html.contains("<a"));
+    }
+
+    #[test]
+    fn backpedals_trailing_punctuation_entities_and_parentheses() {
+        assert_eq!(backpedal("https://a.b/c)."), "https://a.b/c");
+        assert_eq!(backpedal("https://a.b/(c)d"), "https://a.b/(c)d");
+        assert_eq!(backpedal("https://a.b/c&amp;"), "https://a.b/c");
+        assert_eq!(backpedal("https://a.b/c&d"), "https://a.b/c&d");
+        assert_eq!(backpedal("https://a.b/c(d"), "https://a.b/c");
+        assert_eq!(backpedal("..."), "");
+    }
+
+    #[test]
+    fn renders_internal_and_blocked_links_without_new_tab_attributes() {
+        let options = ResolvedOptions::new(&RenderOptions {
+            internal_origins: vec!["https://example.com".into()],
+            ..RenderOptions::default()
+        });
+        assert_eq!(
+            link_html("https://example.com/x", "x", &options),
+            "<a href=\"https://example.com/x\">x</a>"
+        );
+        assert_eq!(
+            link_html("javascript:alert(1)", "x", &options),
+            "<a href=\"#\">x</a>"
+        );
+        assert!(!is_post_image("https://"));
+        assert!(!is_post_image("https://host"));
+        assert_eq!(image_html("javascript:x", "alt", ""), "alt");
+        assert!(image_html("/clip.mp4", "", "").contains(
+            "<video controls preload=\"metadata\" playsinline src=\"/clip.mp4\"></video>"
+        ));
+    }
 }
