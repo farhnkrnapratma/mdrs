@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/mdrs-wordmark-lockup-dark.svg">
+    <img src="assets/logo/mdrs-wordmark-lockup.svg" alt="MDRS" width="360">
+  </picture>
+</p>
+
 # MDRS
 
 [![CircleCI](https://dl.circleci.com/status-badge/img/circleci/stZqvYiNAK17m5zy7ERCb/EGBRyRQ9CWeyLiSDGguM5Z/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/circleci/stZqvYiNAK17m5zy7ERCb/EGBRyRQ9CWeyLiSDGguM5Z/tree/main) [![codecov](https://codecov.io/gh/farhnkrnapratma/mdrs/graph/badge.svg)](https://codecov.io/gh/farhnkrnapratma/mdrs) [![npm](https://img.shields.io/npm/v/@mdrs/core?label=npm)](https://www.npmjs.com/package/@mdrs/core) [![crates.io](https://img.shields.io/crates/v/mdrs?label=crates.io)](https://crates.io/crates/mdrs) [![docs.rs](https://img.shields.io/docsrs/mdrs)](https://docs.rs/mdrs) ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
