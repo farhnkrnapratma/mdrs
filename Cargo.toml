@@ -27,7 +27,7 @@ harness = false
 
 [dependencies]
 ammonia = "4.2.4"
-katex-rs = "0.3.0"
+katex-rs = "0.4.0"
 napi = { version = "3", optional = true }
 napi-derive = { version = "3", optional = true }
 pelers = "1.0.0-alpha4"

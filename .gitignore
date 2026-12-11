@@ -4,6 +4,7 @@
 
 graphify-out/
 .claude/skills/
+.agents/skills/
 target/
 node_modules/
 *.tgz
