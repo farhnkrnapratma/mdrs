@@ -46,3 +46,10 @@ wasm = ["dep:wasm-bindgen", "dep:serde", "dep:serde-wasm-bindgen"]
 
 [build-dependencies]
 napi-build = { version = "2", optional = true }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[lints.clippy]
+format_push_string = "warn"
