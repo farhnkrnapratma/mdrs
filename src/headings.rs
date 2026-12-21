@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use crate::HeadingItem;
 use crate::sanitize::{find_attr_value_start, has_attribute, tag_close_offset};
@@ -6,7 +6,7 @@ use crate::sanitize::{find_attr_value_start, has_attribute, tag_close_offset};
 pub(crate) fn inject_heading_ids(html: &str) -> String {
     let mut output = String::with_capacity(html.len());
     let mut remaining = html;
-    let mut used_ids = HashSet::new();
+    let mut used_ids = FxHashSet::default();
     let mut fallback_index = 0;
 
     while let Some((start, level, opening_end)) = find_heading(remaining, 0) {
@@ -145,7 +145,7 @@ fn closing_heading(html: &str, from: usize, level: u8) -> Option<usize> {
 
 fn unique_slug(
     content: &str,
-    used_ids: &mut HashSet<String>,
+    used_ids: &mut FxHashSet<String>,
     fallback_index: &mut usize,
 ) -> String {
     let text = plain_text(content).to_ascii_lowercase();
@@ -258,8 +258,8 @@ fn quoted_attribute_range(tag: &str, name: &str) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-fn attribute_values<'a>(html: &'a str, name: &str) -> HashSet<&'a str> {
-    let mut values = HashSet::new();
+fn attribute_values<'a>(html: &'a str, name: &str) -> FxHashSet<&'a str> {
+    let mut values = FxHashSet::default();
     let mut remaining = html;
     while let Some(start) = remaining.find('<') {
         remaining = &remaining[start..];
