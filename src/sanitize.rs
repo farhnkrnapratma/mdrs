@@ -1,7 +1,8 @@
-use std::collections::HashSet;
 use std::sync::LazyLock;
 
-static ALLOWED_ATTRIBUTES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+use rustc_hash::FxHashSet;
+
+static ALLOWED_ATTRIBUTES: LazyLock<FxHashSet<&'static str>> = LazyLock::new(|| {
     [
         "aria-describedby",
         "aria-hidden",

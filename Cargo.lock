@@ -575,6 +575,7 @@ dependencies = [
  "napi-derive",
  "pelers",
  "pulldown-cmark",
+ "rustc-hash",
  "serde",
  "serde-wasm-bindgen",
  "serde_json",

@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+use std::fmt::Write;
+
+use rustc_hash::FxHashMap;
 
 use katex::{KatexContext, Settings};
 use pulldown_cmark::{Options, Parser, html};
@@ -54,7 +56,7 @@ fn find_frontmatter_end(source: &str) -> Option<usize> {
 }
 
 pub(crate) fn resolve_defines(source: &str) -> Result<String, RenderError> {
-    let mut definitions = HashMap::new();
+    let mut definitions = FxHashMap::default();
     let mut output = Vec::new();
     let mut in_define = false;
     let mut fence: Option<(char, usize)> = None;
@@ -226,7 +228,7 @@ fn parse_scalar(value: &str) -> Option<String> {
 
 fn interpolate_line(
     line: &str,
-    definitions: &HashMap<String, String>,
+    definitions: &FxHashMap<String, String>,
 ) -> Result<String, RenderError> {
     let bytes = line.as_bytes();
     let mut output = String::with_capacity(line.len());
@@ -691,7 +693,7 @@ fn restore_code_block(html: &str, language: &str, _class_name: &str) -> String {
                 output.push(byte as char);
             } else {
                 output.push('%');
-                output.push_str(&format!("{byte:02X}"));
+                write!(output, "{byte:02X}").unwrap();
             }
         }
         output
