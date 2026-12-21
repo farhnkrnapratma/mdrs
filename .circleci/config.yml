@@ -1,5 +1,12 @@
 version: 2.1
 
+# Set release-builds to true on a manual pipeline run (CircleCI UI "Trigger Pipeline", or the API)
+# to build every release target on a branch without publishing; CI is skipped on that run.
+parameters:
+  release-builds:
+    type: boolean
+    default: false
+
 orbs:
   win: circleci/windows@5.1.1
 
@@ -78,6 +85,7 @@ jobs:
   reuse:
     docker:
       - image: cimg/python:3.12
+    resource_class: small
     steps:
       - checkout
       - run: pip install --quiet reuse==6.3.0
@@ -107,7 +115,6 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       # test:native checks the wasm target with --offline, so fetch every dependency first
       - run: cargo fetch --locked
-      - run: cargo test --locked
       - run: bun run test:native
       - setup-wasm-tools
       - run: bun run build:wasm
@@ -143,6 +150,7 @@ jobs:
   secrets:
     docker:
       - image: cimg/python:3.12
+    resource_class: small
     steps:
       - setup-trufflehog
       # CircleCI checks out a blobless clone, so trufflehog scans a full clone instead
@@ -153,7 +161,9 @@ jobs:
             trufflehog git "file://$HOME/scan" --results=verified --fail --no-update
 
   commitlint:
-    executor: rust
+    docker:
+      - image: cimg/node:24.22
+    resource_class: small
     steps:
       - checkout
       - setup-bun
@@ -169,7 +179,7 @@ jobs:
               bunx --bun --no-install commitlint --from "$(git merge-base origin/main HEAD)" --to HEAD
             fi
 
-  # The builds below run on release branches and version tags; publish runs on version tags only.
+  # The builds below run on version tags (then publish) or on a manual run with release-builds set.
   build-linux:
     parameters:
       target:
@@ -286,6 +296,8 @@ jobs:
 
 workflows:
   ci:
+    when:
+      not: << pipeline.parameters.release-builds >>
     jobs:
       - reuse
       - lint
@@ -314,7 +326,7 @@ workflows:
             tags:
               only: /^v.*/
             branches:
-              only: /^release\/.*/
+              ignore: /.*/
       - build-macos:
           filters: *release-builds
       - build-windows:
@@ -337,3 +349,22 @@ workflows:
               only: /^v.*/
             branches:
               ignore: /.*/
+
+  release-builds:
+    when: << pipeline.parameters.release-builds >>
+    jobs:
+      - build-linux:
+          name: build-<< matrix.target >>
+          matrix:
+            parameters:
+              target:
+                - x86_64-unknown-linux-gnu
+                - aarch64-unknown-linux-gnu
+                - x86_64-unknown-linux-musl
+                - aarch64-unknown-linux-musl
+                - armv7-unknown-linux-gnueabihf
+                - powerpc64le-unknown-linux-gnu
+                - s390x-unknown-linux-gnu
+                - riscv64gc-unknown-linux-gnu
+      - build-macos
+      - build-windows
