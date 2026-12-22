@@ -27,7 +27,7 @@ bun run test:native                                         # build:release, the
 
 ## The TypeScript engine as the reference
 
-The behaviour reference is the TypeScript engine in the [idstead](https://github.com/farhnkrnapratma/idstead) repository (`packages/mdrs/core`), and its [syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/008-mdrs) is the specification. With idstead checked out next to this repository:
+The behaviour reference is the TypeScript engine in the [idstead](https://github.com/farhnkrnapratma/idstead) repository (`packages/mdrs/core`), and its [syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/08-mdrs) is the specification. With idstead checked out next to this repository:
 
 ```sh
 bun scripts/showcase-parity.ts                 # compare the showcase output with the TypeScript engine
