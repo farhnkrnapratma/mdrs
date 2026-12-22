@@ -411,6 +411,18 @@ ${literal}
     }
 
     #[test]
+    fn renders_task_states_after_a_warning_callout() {
+        let html =
+            render_markdown(":::warning\nCareful.\n:::\n\n- [x] Done\n- [*] Active\n- [?] Asked\n")
+                .unwrap();
+        assert!(html.contains("mdrs-alert--warning"));
+        assert!(html.contains("mdrs-task--done"));
+        assert!(html.contains("mdrs-task--in-progress"));
+        assert!(html.contains("mdrs-task--question"));
+        assert!(!html.contains("[*]"));
+    }
+
+    #[test]
     fn preserves_diagram_sources_for_browser_renderers() {
         let html =
             render_markdown("```mermaid\nflowchart LR\nA --> B\n```\n\n```chart\ntype: bar\n```")
