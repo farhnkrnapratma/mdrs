@@ -17,6 +17,7 @@ default = "cargo test --locked"
 native = "bun run test:native"
 wasm = "bun run test:wasm"
 coverage = "cargo llvm-cov --locked --summary-only"
+mcp = "cd mcp && bun install --frozen-lockfile && bun test"
 
 [verify]
 default = ["check", "test"]
