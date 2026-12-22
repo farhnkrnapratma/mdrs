@@ -113,6 +113,11 @@ The Rust renderer is a port of the TypeScript engine described in the syntax gui
 - GitHub alert blockquotes (`> [!NOTE]`) render as plain blockquotes; use `:::note` and the other callout directives.
 - Live data (`get(url, path)`) and other asynchronous resolvers are not available, because the bindings are synchronous.
 
+## AI assistants
+
+- **Skill:** `bunx skills@latest add farhnkrnapratma/mdrs` installs the `mdrs` agent skill ([`skills/mdrs`](skills/mdrs/SKILL.md)), which teaches the syntax and what this renderer supports.
+- **MCP server:** `bunx @mdrs/mcp` runs a stdio [MCP](https://modelcontextprotocol.io) server with `check`, `render`, `syntax` and `directive` tools ([`mcp`](mcp/README.md)). In Claude Code: `claude mcp add mdrs -- bunx @mdrs/mcp`, or the hosted copy with `claude mcp add --transport http mdrs https://mcp.fkp.my.id/mdrs`.
+
 ## Contributing
 
 Bug reports and pull requests are welcome. [`CONTRIBUTING.md`](https://github.com/farhnkrnapratma/mdrs/blob/main/CONTRIBUTING.md) explains how to build, test and submit changes.
