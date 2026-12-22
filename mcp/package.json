@@ -1,6 +1,6 @@
 {
   "name": "@mdrs/mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server for MDRS (Markdown Rich Syntax): check, render and look up the syntax from AI assistants.",
   "license": "MIT OR Apache-2.0",
   "author": "Farhan Kurnia Pratama",
@@ -42,7 +42,7 @@
     "prepack": "bun run build && cp ../LICENSE-MIT ../LICENSE-APACHE ."
   },
   "dependencies": {
-    "@mdrs/core": "1.0.0-alpha4",
+    "@mdrs/core": "1.0.0-alpha6",
     "@mdrs/language-server": "^0.3.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
