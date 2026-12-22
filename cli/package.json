@@ -9,7 +9,7 @@
     "url": "git+https://github.com/farhnkrnapratma/mdrs.git",
     "directory": "cli"
   },
-  "homepage": "https://github.com/farhnkrnapratma/mdrs/blob/main/docs/05-language-server.md",
+  "homepage": "https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md",
   "bugs": {
     "url": "https://github.com/farhnkrnapratma/mdrs/issues"
   },

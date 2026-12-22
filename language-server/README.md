@@ -7,6 +7,6 @@ cargo install mdrs-language-server
 mdrs-language-server --stdio
 ```
 
-The server talks over standard input and output only. Editor setup is described in [docs/05-language-server.md](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/05-language-server.md).
+The server talks over standard input and output only. Editor setup is described in [docs/03-language-server.md](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md).
 
 Licensed under either of MIT or Apache-2.0, at your option.
