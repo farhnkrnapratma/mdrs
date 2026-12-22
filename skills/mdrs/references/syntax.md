@@ -4,7 +4,7 @@ Examples are fenced as `mdrs`. Each `##` section is one topic.
 
 ## Markdown
 
-MDRS starts from CommonMark and GitHub Flavored Markdown: paragraphs, ATX and setext headings, emphasis, strikethrough (`~~x~~`), code spans, fenced and indented code, links (inline, reference, autolinks), images, lists, GFM task lists, blockquotes, GFM tables with alignment, footnotes (`[^id]`) and thematic breaks all behave as in GFM.
+MDRS starts from standard Markdown: paragraphs, ATX and setext headings, emphasis, strikethrough (`~~x~~`), code spans, fenced and indented code, links (inline, reference, autolinks), images, lists, task lists, blockquotes, tables with alignment, footnotes (`[^id]`) and thematic breaks all behave as in any Markdown renderer.
 
 - Headings get slug IDs from their text (`@mdrs/core` prefixes them with `mdrs-`); `##` to `####` feed the table of contents.
 - Raw HTML is reduced to a safe subset: event handlers, `<script>`, `<style>`, `<iframe>` and unsafe URLs (`javascript:`, `data:` outside images) are removed.
@@ -87,13 +87,6 @@ A breaking change or surprising behavior.
 :::caution
 Risk of data loss, security exposure or irreversible damage.
 :::
-```
-
-GitHub alert syntax renders the same callouts in the TypeScript engine (not in `@mdrs/core` 1.0.0-alpha5):
-
-```mdrs
-> [!WARNING]
-> The marker must be alone on the first line of the quote.
 ```
 
 A custom callout takes a required `title` and an optional `icon`:

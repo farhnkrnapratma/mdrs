@@ -8,7 +8,7 @@ readme = "README.md"
 documentation = "https://docs.rs/mdrs"
 repository = "https://github.com/farhnkrnapratma/mdrs"
 license = "MIT OR Apache-2.0"
-keywords = ["markdown", "commonmark", "gfm", "parser", "directives"]
+keywords = ["markdown", "commonmark", "parser", "directives"]
 categories = ["parser-implementations", "text-processing"]
 include = [
   "/build.rs",

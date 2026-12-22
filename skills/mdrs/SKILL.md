@@ -5,7 +5,7 @@ description: Write, edit and review MDRS (Markdown Rich Syntax, `.mdrs` files), 
 
 # MDRS
 
-MDRS is CommonMark plus GitHub Flavored Markdown with extra syntax. Plain Markdown renders exactly as in any GFM renderer; the extras only apply where plain Markdown has no meaning, or where the document opts in (interpolation needs a `:::define` block). Write standard Markdown first and reach for MDRS syntax only where it adds something.
+MDRS is standard Markdown with extra syntax. Plain Markdown renders exactly as in any Markdown renderer; the extras only apply where plain Markdown has no meaning, or where the document opts in (interpolation needs a `:::define` block). Write standard Markdown first and reach for MDRS syntax only where it adds something.
 
 The full syntax is in [references/syntax.md](references/syntax.md). Read the section you need before using a construct you have not used in this conversation.
 
@@ -76,7 +76,6 @@ The syntax above is what the MDRS syntax guide and the TypeScript engine (in Ids
 
 | Construct | `@mdrs/core` 1.0.0-alpha5 |
 | --- | --- |
-| GitHub alerts (`> [!NOTE]`) | plain blockquote: use `:::note` |
 | `get()` live data | not available |
 | Expressions in `${…}` (`${n + 1}`, `${a ? b : c}`, paths like `${list[0]}`) | left as text: only `${name}` is replaced |
 | String expansion (`"Hi $name"`) and `this.` references in `:::define` | not evaluated |

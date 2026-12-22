@@ -46,7 +46,7 @@ cargo run --example showcase_render -- path/to/file.mdrs > out.html
 
 ```
 src/lib.rs          public API
-src/markdown.rs     CommonMark and GFM rendering
+src/markdown.rs     CommonMark rendering
 src/containers.rs   block directives (:::note, :::tabs, …)
 src/define.rs       :::define variables, expressions and conditionals
 src/headings.rs     heading ids and structure
