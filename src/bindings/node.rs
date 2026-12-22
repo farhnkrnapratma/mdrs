@@ -69,19 +69,30 @@ pub fn render(markdown: String, options: Option<BindingRenderOptions>) -> Result
         .map_err(|error| Error::from_reason(error.to_string()))
 }
 
-#[napi(js_name = "renderMarkdownWithData")]
+fn responses(json: &str) -> Result<super::Responses> {
+    super::responses(json).map_err(Error::from_reason)
+}
+
+#[napi(js_name = "renderMarkdownWithResponses")]
 #[cfg_attr(test, allow(dead_code))]
-pub fn render_with_data(
+pub fn render_with_responses(
     markdown: String,
-    data_json: String,
+    responses_json: String,
     options: Option<BindingRenderOptions>,
 ) -> Result<String> {
-    let options = options.unwrap_or_default();
-    let render_options = options.into_options()?;
-    let data = serde_json::from_str(&data_json)
-        .map_err(|error| Error::from_reason(format!("Invalid MDRS data: {error}")))?;
-    crate::render_markdown_with_data(&markdown, &data, &render_options)
+    let render_options = options.unwrap_or_default().into_options()?;
+    let map = responses(&responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::render_markdown_with_fetcher(&markdown, &fetch, &render_options)
         .map_err(|error| Error::from_reason(error.to_string()))
+}
+
+#[napi(js_name = "getUrls")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn urls(markdown: String, responses_json: String) -> Result<Vec<String>> {
+    let map = responses(&responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::get_urls(&markdown, &fetch).map_err(|error| Error::from_reason(error.to_string()))
 }
 
 #[napi(js_name = "isMdrsPath")]
@@ -103,18 +114,17 @@ pub fn prepare_page(
         .map_err(|error| Error::from_reason(error.to_string()))
 }
 
-#[napi(js_name = "prepareMarkdownPageWithData")]
+#[napi(js_name = "prepareMarkdownPageWithResponses")]
 #[cfg_attr(test, allow(dead_code))]
-pub fn prepare_page_with_data(
+pub fn prepare_page_with_responses(
     markdown: String,
-    data_json: String,
+    responses_json: String,
     options: Option<BindingRenderOptions>,
 ) -> Result<BindingPreparedMarkdownPage> {
-    let options = options.unwrap_or_default();
-    let render_options = options.into_options()?;
-    let data = serde_json::from_str(&data_json)
-        .map_err(|error| Error::from_reason(format!("Invalid MDRS data: {error}")))?;
-    crate::prepare_markdown_page_with_data(&markdown, &data, &render_options)
+    let render_options = options.unwrap_or_default().into_options()?;
+    let map = responses(&responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::prepare_markdown_page_with_fetcher(&markdown, &fetch, &render_options)
         .map(Into::into)
         .map_err(|error| Error::from_reason(error.to_string()))
 }
@@ -125,12 +135,12 @@ pub fn resolve(markdown: String) -> Result<String> {
     crate::resolve_defines(&markdown).map_err(|error| Error::from_reason(error.to_string()))
 }
 
-#[napi(js_name = "resolveDefinesWithData")]
+#[napi(js_name = "resolveDefinesWithResponses")]
 #[cfg_attr(test, allow(dead_code))]
-pub fn resolve_with_data(markdown: String, data_json: String) -> Result<String> {
-    let data = serde_json::from_str(&data_json)
-        .map_err(|error| Error::from_reason(format!("Invalid MDRS data: {error}")))?;
-    crate::resolve_defines_with_data(&markdown, &data)
+pub fn resolve_with_responses(markdown: String, responses_json: String) -> Result<String> {
+    let map = responses(&responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::resolve_defines_with_fetcher(&markdown, &fetch)
         .map_err(|error| Error::from_reason(error.to_string()))
 }
 
@@ -152,19 +162,27 @@ mod tests {
         assert_eq!(page.headings.len(), 1);
         assert_eq!(page.headings[0].text, "Hello");
 
-        let data = r#"{"api":{"v1":{"author":{"profile":{"name":"Ada"}}}}}"#;
-        let source = ":::define\ngreeting: api.v1.author.profile.name\n:::\n\n${greeting}";
-        let html = render_with_data(source.to_owned(), data.to_owned(), None).expect("data render");
+        let data = r#"{"https://data.example/author.json":{"data":{"name":"Ada"}}}"#;
+        let source = ":::define\ngreeting: get('https://data.example/author.json', '.name')\n:::\n\n${greeting}";
+        let html =
+            render_with_responses(source.to_owned(), data.to_owned(), None).expect("data render");
         assert!(html.contains("Ada"));
+        assert!(render_with_responses(source.to_owned(), "[]".to_owned(), None).is_err());
 
-        let page = prepare_page_with_data(source.to_owned(), data.to_owned(), None)
+        assert_eq!(
+            urls(source.to_owned(), "{}".to_owned()).expect("urls"),
+            ["https://data.example/author.json"]
+        );
+        assert!(urls(source.to_owned(), "[]".to_owned()).is_err());
+
+        let page = prepare_page_with_responses(source.to_owned(), data.to_owned(), None)
             .expect("data page preparation");
         assert!(page.html.contains("Ada"));
 
-        let resolved = resolve(":::define\nname: Ada\n:::\n\n${name}".to_owned())
+        let resolved = resolve(":::define\nname: 'Ada'\n:::\n\n${name}".to_owned())
             .expect("define resolution should succeed");
         assert!(resolved.contains("Ada"));
-        let resolved = resolve_with_data(source.to_owned(), data.to_owned())
+        let resolved = resolve_with_responses(source.to_owned(), data.to_owned())
             .expect("data define resolution should succeed");
         assert!(resolved.contains("Ada"));
     }

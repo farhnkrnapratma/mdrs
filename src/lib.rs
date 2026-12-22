@@ -4,16 +4,29 @@
 
 use std::path::Path;
 
+mod blocks;
 mod containers;
 mod define;
+pub use define::{Fetcher, NoFetcher};
+mod details;
 mod diagrams;
+mod footnotes;
 mod markdown;
+mod math;
+mod placeholders;
+mod references;
 mod sanitize;
+mod steps;
+mod verbatim;
 
 #[cfg(any(feature = "napi", feature = "wasm"))]
 mod bindings;
 
 mod headings;
+mod icons;
+mod inline;
+#[cfg(test)]
+mod oracle_tests;
 /// The file extension used by MDRS documents, without the leading dot.
 pub const FILE_EXTENSION: &str = "mdrs";
 
@@ -68,31 +81,22 @@ pub struct PreparedMarkdownPage {
 /// An error returned while processing an MDRS document.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenderError {
-    DocumentTooLarge { actual: usize, maximum: usize },
-    UnclosedDefineBlock,
-    UnsupportedDefineValue { name: String, expression: String },
-    UndefinedVariable(String),
-    InvalidData(String),
+    DocumentTooLarge {
+        actual: usize,
+        maximum: usize,
+    },
+    /// The document breaks a structural rule, such as two `:::references` blocks.
+    InvalidDocument(String),
 }
 
 impl std::fmt::Display for RenderError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::DocumentTooLarge { actual, maximum } => {
-                write!(
-                    formatter,
-                    "Markdown document is too large ({actual} > {maximum})."
-                )
-            }
-            Self::UnclosedDefineBlock => formatter.write_str("The :::define block is not closed."),
-            Self::UnsupportedDefineValue { name, expression } => write!(
+            Self::DocumentTooLarge { actual, maximum } => write!(
                 formatter,
-                "The value for '{name}' requires a live-data resolver or expression evaluator: {expression}"
+                "Markdown document is too large ({actual} > {maximum})."
             ),
-            Self::UndefinedVariable(name) => {
-                write!(formatter, "Undefined MDRS variable '{name}'.")
-            }
-            Self::InvalidData(message) => write!(formatter, "Invalid MDRS data: {message}"),
+            Self::InvalidDocument(message) => formatter.write_str(message),
         }
     }
 }
@@ -111,60 +115,57 @@ pub fn render_markdown(markdown: &str) -> Result<String, RenderError> {
     render_markdown_with_options(markdown, &RenderOptions::default())
 }
 
-/// Renders Markdown to sanitized HTML.
+/// Renders Markdown to sanitized HTML. `get()` calls in definitions fail.
 pub fn render_markdown_with_options(
     markdown: &str,
     options: &RenderOptions,
 ) -> Result<String, RenderError> {
-    finish(html_with_options(markdown, options)?, options)
+    render_markdown_with_fetcher(markdown, &NoFetcher, options)
 }
 
-fn html_with_options(markdown: &str, options: &RenderOptions) -> Result<String, RenderError> {
-    check_document_size(markdown)?;
-    let resolved = markdown::ResolvedOptions::new(options);
-    let source = resolve_without_data(markdown)?;
-    check_rendered_output_size(&source)?;
-    let html = markdown::render(&source, &resolved);
-    check_rendered_output_size(&html)?;
-    let html = markdown::restore_extensions(&html)?;
-    check_rendered_output_size(&html)?;
-    let sanitized = markdown::mark_references(&sanitize::sanitize_html(&html));
-    Ok(markdown::add_external_link_attributes(
-        &sanitized, &resolved,
-    ))
-}
-
-/// Renders Markdown with JSON data available to MDRS definitions and expressions.
-///
-/// The data object is exposed to expressions through its properties, including
-/// `api.v1.*` paths. Existing callers should use `render_markdown_with_options`
-/// when no data is needed.
-pub fn render_markdown_with_data(
+/// Renders Markdown to sanitized HTML, answering `get(url, path)` calls with `fetcher`.
+pub fn render_markdown_with_fetcher(
     markdown: &str,
-    data: &serde_json::Value,
+    fetcher: &dyn Fetcher,
     options: &RenderOptions,
 ) -> Result<String, RenderError> {
-    finish(html_with_data(markdown, data, options)?, options)
+    finish(html(markdown, fetcher, options)?, options)
 }
 
-fn html_with_data(
+fn document_body(markdown: &str) -> (String, usize) {
+    let source = placeholders::strip_placeholder_chars(markdown);
+    let start = markdown::frontmatter_length(&source);
+    (source, start)
+}
+
+fn html(
     markdown: &str,
-    data: &serde_json::Value,
+    fetcher: &dyn Fetcher,
     options: &RenderOptions,
 ) -> Result<String, RenderError> {
     check_document_size(markdown)?;
-    let resolved = markdown::ResolvedOptions::new(options);
-    let (source, scope) = define::resolve_with_scope(&markdown::prepare_source(markdown), data)?;
-    let source = markdown::resolve_conditionals(&source, &scope, data, true)?;
-    check_rendered_output_size(&source)?;
-    let html = markdown::render(&source, &resolved);
+    let fetcher = define::DocumentFetcher::new(fetcher);
+    let (source, start) = document_body(markdown);
+    let definitions = define::definitions(&source[start..], &fetcher);
+    let mut blocks = placeholders::Store::default();
+    let text = verbatim::extract(&definitions.body, &mut blocks);
+    let text =
+        define::resolve_conditionals(&text, &definitions.scope, &fetcher, definitions.interpolate);
+    let mut tokens = placeholders::Store::default();
+    let text = if definitions.interpolate {
+        define::protect_interpolation(&text, &mut tokens)
+    } else {
+        text
+    };
+    let resolve =
+        |text: &str| define::resolve_interpolation(text, &tokens, &definitions.scope, &fetcher);
+    let (html, marker) =
+        markdown::render(&text, &markdown::ResolvedOptions::new(options), &resolve)?;
     check_rendered_output_size(&html)?;
-    let html = markdown::restore_extensions(&html)?;
+    let html = references::place(&markdown::restore_extensions(&html), marker.as_deref());
+    let html = verbatim::restore(&html, &blocks);
     check_rendered_output_size(&html)?;
-    let sanitized = markdown::mark_references(&sanitize::sanitize_html(&html));
-    Ok(markdown::add_external_link_attributes(
-        &sanitized, &resolved,
-    ))
+    Ok(sanitize::sanitize_html(&html))
 }
 
 /// Renders a page, assigning MDRS-prefixed heading IDs and resolving local hash links.
@@ -172,20 +173,16 @@ pub fn prepare_markdown_page(
     markdown: &str,
     options: &RenderOptions,
 ) -> Result<PreparedMarkdownPage, RenderError> {
-    page(html_with_options(markdown, options)?, options)
+    prepare_markdown_page_with_fetcher(markdown, &NoFetcher, options)
 }
 
-/// Renders a page with JSON-backed definitions and heading navigation.
-pub fn prepare_markdown_page_with_data(
+/// Renders a page with heading navigation, answering `get(url, path)` calls with `fetcher`.
+pub fn prepare_markdown_page_with_fetcher(
     markdown: &str,
-    data: &serde_json::Value,
+    fetcher: &dyn Fetcher,
     options: &RenderOptions,
 ) -> Result<PreparedMarkdownPage, RenderError> {
-    page(html_with_data(markdown, data, options)?, options)
-}
-
-fn page(html: String, options: &RenderOptions) -> Result<PreparedMarkdownPage, RenderError> {
-    let html = headings::inject_heading_ids(&html);
+    let html = headings::inject_heading_ids(&html(markdown, fetcher, options)?);
     let html = headings::prefix_hash_links(&html);
     let headings = headings::extract_headings(&html);
     let html = finish(html, options)?;
@@ -198,33 +195,67 @@ fn finish(html: String, options: &RenderOptions) -> Result<String, RenderError> 
     Ok(html)
 }
 
-/// Resolves simple scalar variables in a `:::define` block without external data.
+/// Resolves the `:::define` block, conditionals and `${…}` interpolation, returning Markdown.
 pub fn resolve_defines(markdown: &str) -> Result<String, RenderError> {
-    check_document_size(markdown)?;
-    let resolved = resolve_without_data(markdown)?;
-    check_rendered_output_size(&resolved)?;
-    Ok(resolved)
+    resolve_defines_with_fetcher(markdown, &NoFetcher)
 }
 
-fn resolve_without_data(markdown: &str) -> Result<String, RenderError> {
-    let source = markdown::prepare_source(markdown);
-    let data = serde_json::Value::Object(serde_json::Map::new());
-    let scope = define::lenient_scope(&source, &data);
-    let inline = scope.is_some();
-    let source =
-        markdown::resolve_conditionals(&source, &scope.unwrap_or_default(), &data, inline)?;
-    markdown::resolve_defines(&source)
-}
-
-/// Resolves definitions and expressions against a JSON data object.
-pub fn resolve_defines_with_data(
+/// Resolves definitions like [`resolve_defines`], answering `get(url, path)` calls with `fetcher`.
+pub fn resolve_defines_with_fetcher(
     markdown: &str,
-    data: &serde_json::Value,
+    fetcher: &dyn Fetcher,
 ) -> Result<String, RenderError> {
     check_document_size(markdown)?;
-    let resolved = define::resolve(&markdown::prepare_source(markdown), data)?;
+    let resolved = resolve(markdown, &define::DocumentFetcher::new(fetcher));
     check_rendered_output_size(&resolved)?;
     Ok(resolved)
+}
+
+/// Lists the `get()` URLs a document reaches, in order, asking `fetcher` for each.
+///
+/// Which URLs a document reads can depend on earlier responses, so a caller that
+/// fetches asynchronously runs this until it reports no new URL, then renders with
+/// the collected responses.
+pub fn get_urls(markdown: &str, fetcher: &dyn Fetcher) -> Result<Vec<String>, RenderError> {
+    check_document_size(markdown)?;
+    let fetcher = define::DocumentFetcher::new(fetcher);
+    resolve(markdown, &fetcher);
+    Ok(fetcher.urls())
+}
+
+fn resolve(markdown: &str, fetcher: &define::DocumentFetcher<'_>) -> String {
+    let (source, start) = document_body(markdown);
+    let mut definitions = define::definitions(&source[start..], fetcher);
+    if definitions.found {
+        definitions.body = skip_blank_lines(&definitions.body).to_owned();
+    }
+    let mut blocks = placeholders::Store::default();
+    let text = verbatim::protect(&definitions.body, &mut blocks);
+    let mut text =
+        define::resolve_conditionals(&text, &definitions.scope, fetcher, definitions.interpolate);
+    if definitions.interpolate {
+        let mut tokens = placeholders::Store::default();
+        let protected = define::protect_interpolation(&text, &mut tokens);
+        text = define::resolve_interpolation(&protected, &tokens, &definitions.scope, fetcher);
+    }
+    format!("{}{}", &source[..start], blocks.restore(&text))
+}
+
+fn skip_blank_lines(text: &str) -> &str {
+    let mut rest = text;
+    while let Some(at) = rest.find('\n') {
+        let line = &rest[..at];
+        if !line
+            .strip_suffix('\r')
+            .unwrap_or(line)
+            .bytes()
+            .all(|byte| byte == b' ' || byte == b'\t')
+        {
+            break;
+        }
+        rest = &rest[at + 1..];
+    }
+    rest
 }
 
 fn check_document_size(markdown: &str) -> Result<(), RenderError> {
@@ -286,21 +317,40 @@ mod tests {
         ));
     }
 
+    fn data(url: &str) -> Result<serde_json::Value, String> {
+        match url {
+            "https://api.example/author" => Ok(serde_json::json!({
+                "profile": { "name": "Ada" },
+                "posts": 2,
+                "title": "Data page",
+            })),
+            "https://api.example/huge" => {
+                Ok(serde_json::json!({ "value": "x".repeat(MAX_RENDERED_OUTPUT_LENGTH + 1) }))
+            }
+            _ => Err(format!("No fixture for {url}")),
+        }
+    }
+
     #[test]
     fn rejects_expanded_define_output_over_the_size_limit() {
-        let source = ":::define\nvalue: api.value\n:::\n\n${value}";
-        let data =
-            serde_json::json!({ "api": { "value": "x".repeat(MAX_RENDERED_OUTPUT_LENGTH + 1) } });
-        let result = render_markdown_with_data(source, &data, &RenderOptions::default());
+        let source = ":::define\nvalue: get('https://api.example/huge', '.value')\n:::\n\n${value}";
+        let result = render_markdown_with_fetcher(source, &data, &RenderOptions::default());
         assert!(
             matches!(result, Err(RenderError::DocumentTooLarge { maximum, .. }) if maximum == MAX_RENDERED_OUTPUT_LENGTH),
             "{result:?}"
+        );
+        assert!(resolve_defines_with_fetcher(source, &data).is_err());
+        let unknown = ":::define\nx: 1\n:::\n${get('https://api.example/none', '.a')}";
+        assert!(
+            resolve_defines_with_fetcher(unknown, &data)
+                .unwrap()
+                .contains("No fixture for https://api.example/none")
         );
     }
 
     #[test]
     fn rejects_katex_output_over_the_size_limit() {
-        let source = "$x^2$ ".repeat(10_000);
+        let source = "$$x^2$$ ".repeat(10_000);
         assert!(matches!(
             render_markdown(&source),
             Err(RenderError::DocumentTooLarge { maximum, .. }) if maximum == MAX_RENDERED_OUTPUT_LENGTH
@@ -320,9 +370,7 @@ ${greeting}: ${features.length} features.
 ${if stable}stable${else}preview${endif}.
 ${features[1]}.
 "#;
-        let html =
-            render_markdown_with_data(source, &serde_json::json!({}), &RenderOptions::default())
-                .unwrap();
+        let html = render_markdown(source).unwrap();
         assert!(html.contains("Welcome to MDRS: 2 features."));
         assert!(html.contains("stable."));
         assert!(html.contains("charts."));
@@ -331,8 +379,8 @@ ${features[1]}.
     #[test]
     fn resolves_api_data_and_renders_browser_extension_markers() {
         let source = r#":::define
-author: api.v1.author.profile.name
-posts: api.v1.blog.length
+author: get('https://api.example/author', '.profile.name')
+posts: get('https://api.example/author', '.posts')
 :::
 
 ${author} has ${posts} posts.
@@ -350,7 +398,7 @@ A --> B
 type: bar
 ```
 
-:::embed url="https://example.com/video"
+:::embed url="https://youtu.be/abc123"
 
 See the source[^spec].
 
@@ -358,15 +406,7 @@ See the source[^spec].
 [^spec]: The MDRS reference.
 :::
 "#;
-        let data = serde_json::json!({
-            "api": {
-                "v1": {
-                    "author": {"profile": {"name": "Ada"}},
-                    "blog": [{"title": "One"}, {"title": "Two"}]
-                }
-            }
-        });
-        let html = render_markdown_with_data(source, &data, &RenderOptions::default()).unwrap();
+        let html = render_markdown_with_fetcher(source, &data, &RenderOptions::default()).unwrap();
         assert!(html.contains("Ada has 2 posts."));
         assert!(html.contains("mdrs-math--block"));
         assert!(html.contains("mdrs-mermaid"));
@@ -396,8 +436,10 @@ ${literal}
         assert!(html.contains("mdrs-task--failed"));
         assert!(html.contains("mdrs-task-content"));
         assert!(html.contains("mdrs-icon-rocket"));
-        assert!(html.contains("mdrs-verbatim"));
-        assert!(html.contains("${literal}"));
+        assert!(
+            html.contains("<pre>:::tip\n${literal}\n:::</pre>"),
+            "{html}"
+        );
     }
 
     #[test]
@@ -437,10 +479,10 @@ ${literal}
                 .unwrap();
         assert!(html.contains("mdrs-mermaid-display"));
         assert!(
-            html.contains("data-mdrs-source=\"flowchart%20LR%0AA%20--%3E%20B%0A\""),
+            html.contains("data-mdrs-source=\"flowchart%20LR%0AA%20--%3E%20B\""),
             "{html}"
         );
-        assert!(html.contains("data-mdrs-chart=\"type%3A%20bar%0A\""));
+        assert!(html.contains("data-mdrs-chart=\"type%3A%20bar\""));
         assert!(html.contains("mdrs-chart-loading"));
     }
 
@@ -476,9 +518,8 @@ ${literal}
         let page = prepare_markdown_page(source, &RenderOptions::default()).unwrap();
         assert!(page.html.contains("<svg"));
         assert_eq!(page.headings.len(), 1);
-        let data = serde_json::json!({});
         assert!(
-            render_markdown_with_data(source, &data, &RenderOptions::default())
+            render_markdown_with_fetcher(source, &data, &RenderOptions::default())
                 .unwrap()
                 .contains("<svg")
         );
@@ -489,7 +530,7 @@ ${literal}
         let html = render_markdown_with_options(source, &placeholders).unwrap();
         assert!(html.contains("Rendering diagram"));
         assert!(!html.contains("<svg"));
-        let page = prepare_markdown_page_with_data(source, &data, &placeholders).unwrap();
+        let page = prepare_markdown_page_with_fetcher(source, &data, &placeholders).unwrap();
         assert!(!page.html.contains("<svg"));
     }
 
@@ -533,26 +574,6 @@ ${literal}
             .to_string(),
             "Markdown document is too large (2 > 1)."
         );
-        assert_eq!(
-            RenderError::UnclosedDefineBlock.to_string(),
-            "The :::define block is not closed."
-        );
-        assert_eq!(
-            RenderError::UnsupportedDefineValue {
-                name: "a".to_owned(),
-                expression: "b".to_owned()
-            }
-            .to_string(),
-            "The value for 'a' requires a live-data resolver or expression evaluator: b"
-        );
-        assert_eq!(
-            RenderError::UndefinedVariable("v".to_owned()).to_string(),
-            "Undefined MDRS variable 'v'."
-        );
-        assert_eq!(
-            RenderError::InvalidData("bad".to_owned()).to_string(),
-            "Invalid MDRS data: bad"
-        );
     }
 
     #[test]
@@ -579,26 +600,65 @@ ${literal}
     }
 
     #[test]
-    fn resolves_definitions_without_and_with_data() {
-        let source = ":::define\nname: 'MDRS'\ncount: api.n\n:::\n\n${name} ${count}";
-        assert_eq!(resolve_defines(source).unwrap(), "MDRS api.n");
-        assert!(resolve_defines(":::define\nn: api.v1.x\n:::\n\n${n}").is_err());
+    fn resolves_definitions_like_typescript() {
+        let source = "---\nt: 1\n---\n:::define\nname: 'MDRS'\ncount: get('https://api.example/author', '.posts')\n:::\n\n \n${name} ${count}\n:::verbatim\n${name}\n:::";
         assert_eq!(
-            resolve_defines(":::define\nname: 'MDRS'\n:::\n\nhi ${name}").unwrap(),
-            "hi MDRS"
+            resolve_defines_with_fetcher(source, &data).unwrap(),
+            "---\nt: 1\n---\nMDRS 2\n:::verbatim\n${name}\n:::"
         );
-        let data = serde_json::json!({"api": {"n": 3}});
-        assert_eq!(resolve_defines_with_data(source, &data).unwrap(), "MDRS 3");
+        assert_eq!(
+            resolve_defines(":::define\nn: get('https://api.example/author', '.posts')\n:::\n${n}").unwrap(),
+            "<span class=\"mdrs-define-error\" title=\"&#39;n&#39; is undefined\">[define error]</span>".replace("&#39;", "'")
+        );
+        assert_eq!(
+            resolve_defines(":::define\n// none\n:::\n\n${x}").unwrap(),
+            "${x}"
+        );
+        assert_eq!(resolve_defines("plain ${x}").unwrap(), "plain ${x}");
         let oversized = "x".repeat(MAX_DOCUMENT_LENGTH + 1);
         assert!(resolve_defines(&oversized).is_err());
-        assert!(resolve_defines_with_data(&oversized, &data).is_err());
+        assert_eq!(skip_blank_lines(" \t\r\n\nx\n"), "x\n");
+        assert_eq!(skip_blank_lines("\n \n"), " \n".get(2..).unwrap());
     }
 
     #[test]
-    fn prepares_pages_with_data() {
-        let data = serde_json::json!({"api": {"title": "Data page"}});
-        let page = prepare_markdown_page_with_data(
-            ":::define\nt: api.title\n:::\n\n## ${t}\n\n[go](#data-page)",
+    fn interpolates_inside_math_and_restores_verbatim() {
+        let html =
+            render_markdown(":::define\nn: 2\n:::\n\n$$x^${n}$$\n\n:::verbatim\n<b>\n:::").unwrap();
+        assert!(html.contains("katex"), "{html}");
+        assert!(!html.contains("INTERPOLATION"), "{html}");
+        assert!(html.contains("<pre>&lt;b&gt;</pre>"), "{html}");
+    }
+
+    #[test]
+    fn lists_get_urls_including_dependent_ones() {
+        let source = ":::define\nname: get('https://api.example/author', '.profile.name')\n:::\n:::if name == 'Ada'\n${get('https://api.example/' + 'none', '.a')}\n:::endif\n${get('http://local', '.a')}";
+        assert_eq!(
+            get_urls(source, &data).unwrap(),
+            ["https://api.example/author", "https://api.example/none"]
+        );
+        assert_eq!(
+            get_urls(source, &NoFetcher).unwrap(),
+            ["https://api.example/author"]
+        );
+        assert!(get_urls(&"x".repeat(MAX_DOCUMENT_LENGTH + 1), &NoFetcher).is_err());
+    }
+
+    #[test]
+    fn rejects_broken_references_blocks() {
+        let result = render_markdown(":::references\n[^a]: A\n:::\n:::references\n:::");
+        assert_eq!(
+            result,
+            Err(RenderError::InvalidDocument(
+                "Use only one references block per document.".to_owned()
+            ))
+        );
+    }
+
+    #[test]
+    fn prepares_pages_with_a_fetcher() {
+        let page = prepare_markdown_page_with_fetcher(
+            ":::define\nt: get('https://api.example/author', '.title')\n:::\n\n## ${t}\n\n[go](#data-page)",
             &data,
             &RenderOptions::default(),
         )

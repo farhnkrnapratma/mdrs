@@ -31,13 +31,14 @@ check(
 );
 
 for (const name of [
+  "getUrls",
   "isMdrsPath",
   "renderMarkdown",
-  "renderMarkdownWithData",
+  "renderMarkdownWithResponses",
   "prepareMarkdownPage",
-  "prepareMarkdownPageWithData",
+  "prepareMarkdownPageWithResponses",
   "resolveDefines",
-  "resolveDefinesWithData",
+  "resolveDefinesWithResponses",
 ]) {
   check(
     declarations.includes(`function ${name}(`),

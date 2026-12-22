@@ -4,11 +4,15 @@ await load();
 
 export {
   FILE_EXTENSION,
+  getUrls,
   isMdrsPath,
   prepareMarkdownPage,
-  prepareMarkdownPageWithData,
+  prepareMarkdownPageWithFetcher,
+  prepareMarkdownPageWithResponses,
   renderMarkdown,
-  renderMarkdownWithData,
+  renderMarkdownWithFetcher,
+  renderMarkdownWithResponses,
   resolveDefines,
-  resolveDefinesWithData,
+  resolveDefinesWithFetcher,
+  resolveDefinesWithResponses,
 } from "./lazy.js";

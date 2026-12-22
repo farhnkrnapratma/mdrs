@@ -1,6 +1,6 @@
 use crate::Diagrams;
 
-const PLACEHOLDER: &str = "<div class=\"mdrs-mermaid\"><div class=\"mdrs-mermaid-display\"><div class=\"mdrs-mermaid-loading\"><span class=\"mdrs-spinner\"></span><span>Rendering diagram…</span></div></div><div class=\"mdrs-mermaid-source\" hidden=\"\" data-mdrs-source=\"";
+const PLACEHOLDER: &str = "<div class=\"mdrs-mermaid\"><div class=\"mdrs-mermaid-display\"><div class=\"mdrs-mermaid-loading\"><span class=\"mdrs-spinner\"></span><span>Rendering diagram…</span></div></div><div class=\"mdrs-mermaid-source\" hidden data-mdrs-source=\"";
 
 pub(crate) fn draw(html: &str, diagrams: Diagrams) -> String {
     if diagrams == Diagrams::Placeholder || !html.contains(PLACEHOLDER) {
@@ -21,7 +21,7 @@ pub(crate) fn draw(html: &str, diagrams: Diagrams) -> String {
                 output.push_str("<div class=\"mdrs-mermaid mdrs-mermaid--static\"><div class=\"mdrs-mermaid-display\">");
                 output.push_str(&svg);
                 output.push_str(
-                    "</div><div class=\"mdrs-mermaid-source\" hidden=\"\" data-mdrs-source=\"",
+                    "</div><div class=\"mdrs-mermaid-source\" hidden data-mdrs-source=\"",
                 );
             }
             None => output.push_str(PLACEHOLDER),

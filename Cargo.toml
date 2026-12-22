@@ -13,6 +13,8 @@ categories = ["parser-implementations", "text-processing"]
 include = [
   "/build.rs",
   "/src/**/*.rs",
+  "/src/icons/*.txt",
+  "/LICENSES/*.txt",
   "/README.md",
   "/LICENSE-MIT",
   "/LICENSE-APACHE",
@@ -26,7 +28,6 @@ name = "render"
 harness = false
 
 [dependencies]
-ammonia = "4.2.4"
 katex-rs = "0.4.0"
 napi = { version = "3", optional = true }
 napi-derive = { version = "3", optional = true }
@@ -38,6 +39,10 @@ serde-wasm-bindgen = { version = "0.6.5", optional = true }
 serde_json = "1.0.145"
 url = "2.5.8"
 wasm-bindgen = { version = "0.2.130", optional = true }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+html5ever = "0.40.1"
 
 [features]
 default = []

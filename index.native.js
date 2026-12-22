@@ -17,6 +17,13 @@ let __napiLoadedBindingTarget = "native";
 // this loader loaded from one that code outside it put in its place.
 let __napiRequiredNativeBinding = null;
 const loadErrors = [];
+const __napiStripBuildMetadata = (version) => {
+  if (typeof version !== "string") {
+    return version;
+  }
+  const plusIndex = version.indexOf("+");
+  return plusIndex > 0 ? version.slice(0, plusIndex) : version;
+};
 
 const isMusl = () => {
   let musl = false;
@@ -102,7 +109,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-android-arm64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -125,7 +132,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-android-arm-eabi/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -162,7 +169,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-win32-x64-gnu/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -185,7 +193,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-win32-x64-msvc/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -209,7 +218,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-win32-ia32-msvc/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -232,7 +241,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-win32-arm64-msvc/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -260,7 +269,7 @@ function requireNative() {
       const bindingPackageVersion =
         require("@mdrs/core-darwin-universal/package.json").version;
       if (
-        bindingPackageVersion !== "1.0.0-alpha6" &&
+        __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
         process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
         process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
       ) {
@@ -283,7 +292,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-darwin-x64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -306,7 +315,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-darwin-arm64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -335,7 +344,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-freebsd-x64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -358,7 +367,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-freebsd-arm64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -381,7 +390,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-freebsd-ppc64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -411,7 +420,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-x64-musl/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -434,7 +444,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-x64-gnu/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -459,7 +470,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-arm64-musl/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -482,7 +494,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-arm64-gnu/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -507,7 +520,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-arm-musleabihf/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -530,7 +544,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-arm-gnueabihf/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -555,7 +570,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-loong64-musl/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -578,7 +594,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-loong64-gnu/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -603,7 +620,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-riscv64-musl/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -626,7 +644,8 @@ function requireNative() {
           const bindingPackageVersion =
             require("@mdrs/core-linux-riscv64-gnu/package.json").version;
           if (
-            bindingPackageVersion !== "1.0.0-alpha6" &&
+            __napiStripBuildMetadata(bindingPackageVersion) !==
+              "1.0.0-alpha6" &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
             process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
           ) {
@@ -650,7 +669,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-linux-ppc64-gnu/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -673,7 +692,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-linux-s390x-gnu/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -702,7 +721,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-openharmony-arm64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -725,7 +744,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-openharmony-x64/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -748,7 +767,7 @@ function requireNative() {
         const bindingPackageVersion =
           require("@mdrs/core-openharmony-arm/package.json").version;
         if (
-          bindingPackageVersion !== "1.0.0-alpha6" &&
+          __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6" &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK &&
           process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0"
         ) {
@@ -918,7 +937,9 @@ if (!nativeBinding || forceWasi) {
         ) {
           const bindingPackageVersion =
             require("@mdrs/core-wasm32-wasi/package.json").version;
-          if (bindingPackageVersion !== "1.0.0-alpha6") {
+          if (
+            __napiStripBuildMetadata(bindingPackageVersion) !== "1.0.0-alpha6"
+          ) {
             throw new Error(
               `WASI binding package version mismatch, expected 1.0.0-alpha6 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`,
             );
@@ -1008,19 +1029,21 @@ if (
 }
 
 const {
+  getUrls,
   isMdrsPath,
   prepareMarkdownPage,
-  prepareMarkdownPageWithData,
+  prepareMarkdownPageWithResponses,
   renderMarkdown,
-  renderMarkdownWithData,
+  renderMarkdownWithResponses,
   resolveDefines,
-  resolveDefinesWithData,
+  resolveDefinesWithResponses,
 } = nativeBinding;
+export { getUrls };
 export { isMdrsPath };
 export { prepareMarkdownPage };
-export { prepareMarkdownPageWithData };
+export { prepareMarkdownPageWithResponses };
 export { renderMarkdown };
-export { renderMarkdownWithData };
+export { renderMarkdownWithResponses };
 export { resolveDefines };
-export { resolveDefinesWithData };
+export { resolveDefinesWithResponses };
 export const __napiBindingTarget = __napiLoadedBindingTarget;

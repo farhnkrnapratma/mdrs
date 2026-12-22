@@ -30,11 +30,12 @@ bun run test:native                                         # build:release, the
 The behaviour reference is the TypeScript engine in the [idstead](https://github.com/farhnkrnapratma/idstead) repository (`packages/mdrs/core`), and its [syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/08-mdrs) is the specification. With idstead checked out next to this repository:
 
 ```sh
-bun scripts/showcase-parity.ts                 # compare the showcase output with the TypeScript engine
+bun run gen:fixtures                           # render every syntax guide example with the TypeScript engine
+cargo test --lib oracle                        # compare the Rust output with those fixtures
 cargo bench --locked --offline --bench render  # rendering baseline
 ```
 
-The parity script reports output hashes, marker counts and the first difference. The Rust output does not match byte for byte yet; keep the gaps listed in the README up to date when you close one.
+`gen:fixtures` writes `tests/fixtures/render.json`. The oracle test compares both outputs after normalizing whitespace and attribute order. A case that differs must be listed in `tests/fixtures/render-gaps.txt`, and the test fails when a listed case starts to match, so the list only shrinks.
 
 To render a `.mdrs` file to HTML:
 
@@ -54,7 +55,7 @@ src/sanitize.rs     HTML sanitization
 src/bindings/       Node.js (napi) and WebAssembly (wasm) glue
 examples/           showcase_render: renders a .mdrs file to HTML
 benches/            rendering baseline
-scripts/            binding checks and parity tooling
+scripts/            binding checks and the fixture generator
 index.js            JavaScript entry over the generated native loader
 ```
 

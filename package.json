@@ -34,6 +34,7 @@
     "index.d.ts",
     "index.native.d.ts",
     "path.js",
+    "fetcher.js",
     "browser.js",
     "lazy.js",
     "lazy.d.ts",
@@ -44,7 +45,8 @@
     "wasm/package.json",
     "README.md",
     "LICENSE-MIT",
-    "LICENSE-APACHE"
+    "LICENSE-APACHE",
+    "LICENSES"
   ],
   "keywords": [
     "markdown",
@@ -61,7 +63,9 @@
     "build:wasm": "node scripts/build-wasm.mjs",
     "test:bindings": "bun scripts/test-bindings.mjs",
     "test:native": "bun run build:release && bun run test:bindings",
-    "test:wasm": "node scripts/test-wasm.mjs"
+    "test:wasm": "node scripts/test-wasm.mjs",
+    "gen:fixtures": "bun scripts/gen-fixtures.ts",
+    "gen:icons": "bun scripts/gen-icons.ts"
   },
   "napi": {
     "binaryName": "mdrs",
@@ -88,6 +92,8 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@napi-rs/cli": "^3.12.0",
-    "fallow": "^3.59.1"
+    "bootstrap-icons": "1.13.2",
+    "fallow": "^3.59.1",
+    "lucide-static": "1.90.0"
   }
 }
