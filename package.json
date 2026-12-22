@@ -25,7 +25,12 @@
       "types": "./dist/lazy.d.ts",
       "default": "./dist/lazy.js"
     },
+    "./sanitize": {
+      "types": "./dist/sanitize.d.ts",
+      "default": "./dist/sanitize.js"
+    },
     "./wasm": "./wasm/mdrs_bg.wasm",
+    "./sanitize/wasm": "./wasm/mdrs_sanitize_bg.wasm",
     "./package.json": "./package.json"
   },
   "files": [
@@ -36,6 +41,10 @@
     "wasm/mdrs.d.ts",
     "wasm/mdrs_bg.wasm",
     "wasm/mdrs_bg.wasm.d.ts",
+    "wasm/mdrs_sanitize.js",
+    "wasm/mdrs_sanitize.d.ts",
+    "wasm/mdrs_sanitize_bg.wasm",
+    "wasm/mdrs_sanitize_bg.wasm.d.ts",
     "wasm/package.json",
     "README.md",
     "LICENSE-MIT",

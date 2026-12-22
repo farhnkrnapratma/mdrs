@@ -42,6 +42,23 @@ async function collect(
 }
 
 /** Builds the public API on top of the native addon or the WebAssembly module. */
+export type SanitizeEngine = Pick<
+  Engine,
+  "sanitizeHtml" | "sanitizeUrl" | "decodeHtmlEntities"
+>;
+
+export function bindSanitize(engine: SanitizeEngine) {
+  return {
+    /** Cleans HTML down to the MDRS allowlist of tags, attributes, classes and URLs. */
+    sanitizeHtml: (html: string): string => engine.sanitizeHtml(html),
+    /** Returns the URL when its scheme is allowed, otherwise `null`. */
+    sanitizeUrl: (href: string): string | null =>
+      engine.sanitizeUrl(href) ?? null,
+    decodeHtmlEntities: (text?: string | null): string =>
+      text ? engine.decodeHtmlEntities(text) : "",
+  };
+}
+
 export function bind(engine: Engine) {
   const urls = (markdown: string, responsesJson: string) =>
     engine.getUrls(markdown, responsesJson);
@@ -139,13 +156,7 @@ export function bind(engine: Engine) {
           await collect(validationUrls, markdown, fetcher),
         ),
       ) as DefineValidation,
-    /** Cleans HTML down to the MDRS allowlist of tags, attributes, classes and URLs. */
-    sanitizeHtml: (html: string): string => engine.sanitizeHtml(html),
-    /** Returns the URL when its scheme is allowed, otherwise `null`. */
-    sanitizeUrl: (href: string): string | null =>
-      engine.sanitizeUrl(href) ?? null,
-    decodeHtmlEntities: (text?: string | null): string =>
-      text ? engine.decodeHtmlEntities(text) : "",
+    ...bindSanitize(engine),
     markdownToPlainText: (markdown: string): string =>
       engine.markdownToPlainText(markdown),
     /** Whether the document reads live data with `get()`, so a stored render goes stale. */

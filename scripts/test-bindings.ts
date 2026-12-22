@@ -19,7 +19,7 @@ function check(condition: unknown, message: string): asserts condition {
 const packageJson = JSON.parse(read("package.json"));
 const declarations = read("ts/types.ts") + read("ts/path.ts");
 const nodeBinding = read("src/bindings/node.rs");
-const wasmBinding = read("src/bindings/wasm.rs");
+const wasmBinding = read("src/bindings/wasm.rs") + read("src/sanitize_bindings.rs");
 
 check(
   packageJson.exports?.["."]?.types === "./dist/index.d.ts",
@@ -70,7 +70,7 @@ for (const name of [
   );
 }
 
-for (const feature of ["napi", "wasm"]) {
+for (const feature of ["napi", "wasm", "wasm-sanitize"]) {
   const result = spawnSync(
     "cargo",
     ["check", "--locked", "--offline", "--features", feature],

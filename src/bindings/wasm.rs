@@ -146,21 +146,6 @@ pub fn validation_with_responses(markdown: &str, responses_json: &str) -> Result
     super::validation_json(markdown, Some(responses_json)).map_err(|error| JsError::new(&error))
 }
 
-#[wasm_bindgen(js_name = sanitizeHtml)]
-pub fn sanitize_html(html: &str) -> String {
-    crate::sanitize_html(html)
-}
-
-#[wasm_bindgen(js_name = sanitizeUrl)]
-pub fn sanitize_url(href: &str) -> Option<String> {
-    crate::sanitize_url(href).map(str::to_owned)
-}
-
-#[wasm_bindgen(js_name = decodeHtmlEntities)]
-pub fn decode_entities(text: &str) -> String {
-    crate::decode_html_entities(text)
-}
-
 #[wasm_bindgen(js_name = markdownToPlainText)]
 pub fn plain_text(markdown: &str) -> String {
     crate::markdown_to_plain_text(markdown)

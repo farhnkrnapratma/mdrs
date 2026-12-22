@@ -49,7 +49,9 @@ html5ever = "0.40.1"
 [features]
 default = []
 napi = ["dep:napi", "dep:napi-derive", "dep:napi-build"]
-wasm = ["dep:wasm-bindgen", "dep:serde", "dep:serde-wasm-bindgen"]
+# `wasm-sanitize` builds the small browser module with only the sanitizer exports.
+wasm-sanitize = ["dep:wasm-bindgen"]
+wasm = ["wasm-sanitize", "dep:serde", "dep:serde-wasm-bindgen"]
 
 [build-dependencies]
 napi-build = { version = "2", optional = true }
