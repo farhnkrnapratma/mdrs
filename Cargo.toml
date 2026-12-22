@@ -41,6 +41,7 @@ url = "2.5.8"
 wasm-bindgen = { version = "0.2.130", optional = true }
 
 [dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 html5ever = "0.40.1"
 
 [features]

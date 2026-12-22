@@ -276,10 +276,12 @@ pub(crate) fn restore(html: &str, sources: &[MathSource]) -> Result<String, Rend
     if sources.is_empty() {
         return Ok(html.to_owned());
     }
-    let context = KatexContext::default();
+    thread_local! {
+        static CONTEXT: KatexContext = KatexContext::default();
+    }
     let mut rendered = Vec::with_capacity(sources.len());
     for source in sources {
-        let html = render_source(&context, source);
+        let html = CONTEXT.with(|context| render_source(context, source));
         crate::check_rendered_output_size(&html)?;
         rendered.push(html);
     }

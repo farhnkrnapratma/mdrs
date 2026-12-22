@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt::Write as _;
 const SAFE_URL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 const HTML_TAGS: &[&str] = &[
@@ -65,34 +66,34 @@ const SVG_SHAPES: &[&str] = &[
     "path", "circle", "rect", "line", "ellipse", "polyline", "polygon",
 ];
 const MATH_TAGS: &[&str] = &[
-    "math",
-    "semantics",
     "annotation",
-    "mrow",
+    "math",
+    "menclose",
+    "mfrac",
     "mi",
+    "mmultiscripts",
     "mn",
     "mo",
-    "mtext",
-    "mspace",
-    "msub",
-    "msup",
-    "msubsup",
-    "mfrac",
-    "msqrt",
-    "mroot",
     "mover",
-    "munder",
-    "munderover",
-    "mtable",
-    "mtr",
-    "mtd",
-    "mstyle",
     "mpadded",
     "mphantom",
-    "menclose",
-    "mmultiscripts",
     "mprescripts",
+    "mroot",
+    "mrow",
+    "mspace",
+    "msqrt",
+    "mstyle",
+    "msub",
+    "msubsup",
+    "msup",
+    "mtable",
+    "mtd",
+    "mtext",
+    "mtr",
+    "munder",
+    "munderover",
     "none",
+    "semantics",
 ];
 const HTML_VOID: &[&str] = &["br", "hr", "img", "source"];
 const DROP_WITH_CONTENT: &[&str] = &[
@@ -121,70 +122,70 @@ const GLOBAL_ATTRS: &[&str] = &[
     "aria-describedby",
 ];
 const SVG_ATTRS: &[&str] = &[
-    "xmlns",
-    "width",
-    "height",
-    "viewbox",
-    "fill",
-    "stroke",
-    "stroke-width",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "preserveaspectratio",
-    "d",
     "cx",
     "cy",
+    "d",
+    "fill",
+    "height",
+    "points",
+    "preserveaspectratio",
     "r",
-    "x",
-    "y",
     "rx",
     "ry",
+    "stroke",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-width",
+    "viewbox",
+    "width",
+    "x",
     "x1",
     "x2",
+    "xmlns",
+    "y",
     "y1",
     "y2",
-    "points",
 ];
 const MATH_ATTRS: &[&str] = &[
-    "xmlns",
-    "encoding",
-    "display",
-    "displaystyle",
-    "scriptlevel",
-    "mathvariant",
-    "mathcolor",
-    "mathbackground",
-    "mathsize",
+    "accent",
+    "accentunder",
     "columnalign",
     "columnlines",
     "columnspacing",
+    "depth",
+    "display",
+    "displaystyle",
+    "encoding",
+    "equalcolumns",
+    "equalrows",
+    "fence",
+    "form",
+    "height",
+    "largeop",
+    "linethickness",
+    "lquote",
+    "lspace",
+    "mathbackground",
+    "mathcolor",
+    "mathsize",
+    "mathvariant",
+    "maxsize",
+    "minsize",
+    "movablelimits",
+    "notation",
+    "rowalign",
     "rowlines",
     "rowspacing",
-    "rowalign",
-    "notation",
-    "accent",
-    "accentunder",
-    "fence",
-    "stretchy",
-    "minsize",
-    "maxsize",
-    "lspace",
-    "rspace",
-    "linethickness",
-    "voffset",
-    "depth",
-    "width",
-    "height",
-    "separator",
-    "symmetric",
-    "largeop",
-    "movablelimits",
-    "form",
-    "lquote",
     "rquote",
-    "equalrows",
-    "equalcolumns",
+    "rspace",
+    "scriptlevel",
+    "separator",
     "side",
+    "stretchy",
+    "symmetric",
+    "voffset",
+    "width",
+    "xmlns",
 ];
 const BOOLEAN_ATTRS: &[&str] = &[
     "hidden",
@@ -247,7 +248,10 @@ fn is_word(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_'
 }
 
-pub(crate) fn decode_entities(value: &str) -> String {
+pub(crate) fn decode_entities(value: &str) -> Cow<'_, str> {
+    if !value.contains('&') {
+        return Cow::Borrowed(value);
+    }
     let mut out = String::with_capacity(value.len());
     let mut rest = value;
     while let Some(amp) = rest.find('&') {
@@ -265,7 +269,7 @@ pub(crate) fn decode_entities(value: &str) -> String {
         }
     }
     out.push_str(rest);
-    out
+    Cow::Owned(out)
 }
 
 fn decode_entity(text: &str) -> Option<(char, usize)> {
@@ -320,8 +324,20 @@ pub(crate) fn sanitize_url(href: &str) -> Option<&str> {
     Some(value)
 }
 
-fn escape_value(value: &str) -> String {
-    escape_html(value)
+fn push_attr(out: &mut String, name: &str, value: &str) {
+    out.reserve(name.len() + value.len() + 4);
+    out.push(' ');
+    out.push_str(name);
+    out.push_str("=\"");
+    let mut rest = value;
+    while let Some(at) = rest.find(['&', '<', '>', '"', '\'']) {
+        out.push_str(&rest[..at]);
+        let ch = rest[at..].chars().next().expect("a matched character");
+        push_escaped(out, ch);
+        rest = &rest[at + 1..];
+    }
+    out.push_str(rest);
+    out.push('"');
 }
 
 fn class_token_allowed(token: &str) -> bool {
@@ -377,17 +393,20 @@ fn class_token_forbidden(token: &str) -> bool {
 }
 
 fn safe_class(value: &str, in_katex: bool) -> String {
-    value
-        .split_whitespace()
-        .filter(|token| {
-            if in_katex {
-                token.chars().all(|ch| is_word(ch) || ch == '-') && !class_token_forbidden(token)
-            } else {
-                class_token_allowed(token)
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    let mut out = String::with_capacity(value.len());
+    for token in value.split_whitespace().filter(|token| {
+        if in_katex {
+            token.chars().all(|ch| is_word(ch) || ch == '-') && !class_token_forbidden(token)
+        } else {
+            class_token_allowed(token)
+        }
+    }) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(token);
+    }
+    out
 }
 
 fn is_katex_root(value: &str) -> bool {
@@ -490,9 +509,9 @@ fn allowed_attr(tag: &str, name: &str) -> bool {
         return true;
     }
     if tag == "svg" || SVG_SHAPES.contains(&tag) {
-        return SVG_ATTRS.contains(&name);
+        return SVG_ATTRS.binary_search(&name).is_ok();
     }
-    MATH_TAGS.contains(&tag) && MATH_ATTRS.contains(&name)
+    MATH_TAGS.binary_search(&tag).is_ok() && MATH_ATTRS.binary_search(&name).is_ok()
 }
 
 fn is_data_attr(name: &str) -> bool {
@@ -508,7 +527,7 @@ fn is_name_char(ch: char) -> bool {
     !ch.is_whitespace() && !matches!(ch, '"' | '\'' | '<' | '>' | '/' | '=')
 }
 
-fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
+fn parse_attrs(source: &str) -> Vec<(&str, Option<&str>)> {
     let mut attrs = Vec::new();
     let mut rest = source;
     loop {
@@ -517,7 +536,7 @@ fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
         };
         rest = &rest[start..];
         let name_end = rest.find(|ch| !is_name_char(ch)).unwrap_or(rest.len());
-        let name = rest[..name_end].to_owned();
+        let name = &rest[..name_end];
         rest = &rest[name_end..];
         let after_space = rest.trim_start();
         let mut value = None;
@@ -527,7 +546,7 @@ fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
                 after_eq.strip_prefix(quote).and_then(|inner| {
                     inner
                         .find(quote)
-                        .map(|end| (inner[..end].to_owned(), &inner[end + 1..]))
+                        .map(|end| (&inner[..end], &inner[end + 1..]))
                 })
             };
             if let Some((inner, tail)) = quoted('"').or_else(|| quoted('\'')) {
@@ -537,7 +556,7 @@ fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
                 let end = after_eq
                     .find(|ch: char| ch.is_whitespace() || "\"'=<>`".contains(ch))
                     .unwrap_or(after_eq.len());
-                value = Some(after_eq[..end].to_owned());
+                value = Some(&after_eq[..end]);
                 rest = &after_eq[end..];
             }
         }
@@ -546,27 +565,29 @@ fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
 }
 
 struct Cleaned {
-    attrs: String,
     drop: bool,
     katex: bool,
 }
 
-fn clean_attrs(tag: &str, source: &str, in_katex: bool) -> Cleaned {
-    let mut seen: Vec<String> = Vec::new();
+fn clean_attrs(tag: &str, source: &str, in_katex: bool, out: &mut String) -> Cleaned {
+    let mut seen: Vec<Cow<'_, str>> = Vec::new();
     let mut katex = in_katex;
-    let mut out = String::new();
     let mut target = false;
     for (name, value) in parse_attrs(source) {
-        let name = name.to_ascii_lowercase();
+        let name = if name.bytes().any(|byte| byte.is_ascii_uppercase()) {
+            Cow::Owned(name.to_ascii_lowercase())
+        } else {
+            Cow::Borrowed(name)
+        };
         if seen.contains(&name) || name.starts_with("on") || !allowed_attr(tag, &name) {
             continue;
         }
         seen.push(name.clone());
-        let raw = decode_entities(value.as_deref().unwrap_or(""));
-        if BOOLEAN_ATTRS.contains(&name.as_str()) {
+        let raw = decode_entities(value.unwrap_or(""));
+        if BOOLEAN_ATTRS.contains(&name.as_ref()) {
             out.push(' ');
             out.push_str(&name);
-        } else if URL_ATTRS.contains(&name.as_str()) {
+        } else if URL_ATTRS.contains(&name.as_ref()) {
             let Some(url) = sanitize_url(&raw) else {
                 continue;
             };
@@ -574,27 +595,23 @@ fn clean_attrs(tag: &str, source: &str, in_katex: bool) -> Cleaned {
                 continue;
             }
             if tag == "iframe" && !embed_src_allowed(url) {
-                return Cleaned {
-                    attrs: String::new(),
-                    drop: true,
-                    katex,
-                };
+                return Cleaned { drop: true, katex };
             }
-            let _ = write!(out, " {name}=\"{}\"", escape_value(url));
+            push_attr(out, &name, url);
         } else if name == "class" {
             katex = katex || is_katex_root(&raw);
             let value = safe_class(&raw, katex);
             if !value.is_empty() {
-                let _ = write!(out, " class=\"{}\"", escape_value(&value));
+                push_attr(out, "class", &value);
             }
         } else if name == "style" {
             let value = safe_style(&raw);
             if !value.is_empty() {
-                let _ = write!(out, " style=\"{}\"", escape_value(&value));
+                push_attr(out, "style", &value);
             }
         } else if name == "id" {
             if id_allowed(&raw) {
-                let _ = write!(out, " id=\"{}\"", escape_value(&raw));
+                push_attr(out, "id", &raw);
             }
         } else if name == "target" {
             target = target || raw == "_blank";
@@ -603,32 +620,24 @@ fn clean_attrs(tag: &str, source: &str, in_katex: bool) -> Cleaned {
             out.push_str(" type=\"button\"");
         } else if name == "role" {
             if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_lowercase()) {
-                let _ = write!(out, " role=\"{raw}\"");
+                push_attr(out, "role", &raw);
             }
         } else {
-            let canonical = match name.as_str() {
+            let canonical = match name.as_ref() {
                 "viewbox" => "viewBox",
                 "preserveaspectratio" => "preserveAspectRatio",
                 other => other,
             };
-            let _ = write!(out, " {canonical}=\"{}\"", escape_value(&raw));
+            push_attr(out, canonical, &raw);
         }
     }
     if tag == "a" && target {
         out.push_str(" target=\"_blank\" rel=\"noopener noreferrer\"");
     }
     if tag == "iframe" && !seen.iter().any(|name| name == "src") {
-        return Cleaned {
-            attrs: String::new(),
-            drop: true,
-            katex,
-        };
+        return Cleaned { drop: true, katex };
     }
-    Cleaned {
-        attrs: out,
-        drop: false,
-        katex,
-    }
+    Cleaned { drop: false, katex }
 }
 
 fn tag_name_len(text: &str) -> usize {
@@ -723,10 +732,10 @@ fn skip_element(html: &str, index: usize, tag: &str) -> usize {
 }
 
 fn is_allowed_tag(tag: &str) -> bool {
-    HTML_TAGS.contains(&tag)
+    HTML_TAGS.binary_search(&tag).is_ok()
         || tag == "svg"
         || SVG_SHAPES.contains(&tag)
-        || MATH_TAGS.contains(&tag)
+        || MATH_TAGS.binary_search(&tag).is_ok()
 }
 
 pub(crate) fn sanitize_html(html: &str) -> String {
@@ -779,21 +788,27 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             continue;
         }
         let in_katex = open.last().is_some_and(|(_, katex)| *katex);
-        let cleaned = clean_attrs(&tag, &attrs, in_katex);
+        let mark = out.len();
+        out.push('<');
+        out.push_str(&tag);
+        let cleaned = clean_attrs(&tag, &attrs, in_katex, &mut out);
         if cleaned.drop {
+            out.truncate(mark);
             if !self_closing {
                 index = skip_element(html, index, &tag);
             }
             continue;
         }
         if SVG_SHAPES.contains(&tag.as_str()) {
-            let _ = write!(out, "<{tag}{}/>", cleaned.attrs);
+            out.push_str("/>");
         } else if HTML_VOID.contains(&tag.as_str()) {
-            let _ = write!(out, "<{tag}{}>", cleaned.attrs);
+            out.push('>');
         } else if self_closing {
-            let _ = write!(out, "<{tag}{}></{tag}>", cleaned.attrs);
+            out.push_str("></");
+            out.push_str(&tag);
+            out.push('>');
         } else {
-            let _ = write!(out, "<{tag}{}>", cleaned.attrs);
+            out.push('>');
             open.push((tag, cleaned.katex));
         }
     }
@@ -924,6 +939,18 @@ pub(crate) fn tag_close_offset(tag: &str) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keeps_searched_allowlists_sorted() {
+        for list in [
+            super::HTML_TAGS,
+            super::MATH_TAGS,
+            super::SVG_ATTRS,
+            super::MATH_ATTRS,
+        ] {
+            assert!(list.is_sorted(), "{list:?}");
+        }
+    }
+
     use super::*;
 
     #[test]
