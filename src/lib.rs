@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+mod blocks;
 mod containers;
 mod define;
 mod diagrams;
@@ -434,10 +435,10 @@ ${literal}
                 .unwrap();
         assert!(html.contains("mdrs-mermaid-display"));
         assert!(
-            html.contains("data-mdrs-source=\"flowchart%20LR%0AA%20--%3E%20B%0A\""),
+            html.contains("data-mdrs-source=\"flowchart%20LR%0AA%20--%3E%20B\""),
             "{html}"
         );
-        assert!(html.contains("data-mdrs-chart=\"type%3A%20bar%0A\""));
+        assert!(html.contains("data-mdrs-chart=\"type%3A%20bar\""));
         assert!(html.contains("mdrs-chart-loading"));
     }
 

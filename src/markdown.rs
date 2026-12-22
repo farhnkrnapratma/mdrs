@@ -421,8 +421,11 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
     let mut output = String::new();
     html::push_html(
         &mut output,
-        crate::inline::map_inline(pulldown_cmark::TextMergeStream::new(parser), options)
-            .into_iter(),
+        crate::blocks::map_blocks(crate::inline::map_inline(
+            pulldown_cmark::TextMergeStream::new(parser),
+            options,
+        ))
+        .into_iter(),
     );
     output
 }
@@ -431,7 +434,6 @@ pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
     if !html.contains("class=\"math ")
         && !html.contains("<pre><code class=\"language-mermaid\">")
         && !html.contains("<pre><code class=\"language-chart\">")
-        && !html.contains("<li")
         && !html.contains("<h2>References</h2>")
         && !html.contains("<p>REFERENCESPLACEMENT</p>")
     {
@@ -440,7 +442,6 @@ pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
     let mut output = render_math(html)?;
     output = restore_code_block(&output, "mermaid", "mdrs-mermaid");
     let output = restore_code_block(&output, "chart", "mdrs-chart");
-    let output = restore_task_states(&output);
     let output = output.replace(
         "<h2>References</h2>",
         "<h2><span class=\"mdrs-references\">References</span></h2>",
@@ -534,148 +535,6 @@ pub(crate) fn mark_references(html: &str) -> String {
     )
 }
 
-fn restore_task_states(html: &str) -> String {
-    let states = [
-        (
-            'x',
-            "done",
-            "Done",
-            r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/>"#,
-        ),
-        (
-            '*',
-            "in-progress",
-            "In progress",
-            r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 8v8"/><path d="m8.5 14 7-4"/><path d="m8.5 10 7 4"/>"#,
-        ),
-        (
-            '/',
-            "failed",
-            "Failed",
-            r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>"#,
-        ),
-        (
-            '-',
-            "skipped",
-            "Skipped",
-            r#"<rect width="18" height="18" x="3" y="3" rx="2"/><line x1="8" x2="16" y1="12" y2="12"/>"#,
-        ),
-        (
-            '!',
-            "important",
-            "Important",
-            r#"<rect width="18" height="18" x="3" y="3" rx="2"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>"#,
-        ),
-        (
-            '?',
-            "question",
-            "Question",
-            r#"<rect width="18" height="18" x="3" y="3" rx="2"/><rect width="8" height="8" x="8" y="8" rx="1"/>"#,
-        ),
-    ];
-    let mut output = String::with_capacity(html.len());
-    let mut remaining = html;
-    while let Some(start) = find_list_item(remaining) {
-        output.push_str(&remaining[..start]);
-        let Some(open_relative_end) = remaining[start..].find('>') else {
-            output.push_str(&remaining[start..]);
-            return output;
-        };
-        let open_end = start + open_relative_end + 1;
-        let Some(close) = matching_list_item_end(remaining, open_end) else {
-            output.push_str(&remaining[start..]);
-            return output;
-        };
-        let mut opening = remaining[start..open_end].to_owned();
-        let mut body = restore_task_states(&remaining[open_end..close]);
-        let mut status = None;
-        if let Some(input_end) = body.find('>') {
-            let input = &body[..=input_end];
-            if input.starts_with("<input") {
-                status = Some(if input.contains("checked") { 'x' } else { ' ' });
-                body.replace_range(..=input_end, "");
-            }
-        }
-        if status.is_none() {
-            status = states
-                .iter()
-                .find_map(|(marker, ..)| {
-                    let marker_text = format!("[{marker}]");
-                    body.find(&marker_text).and_then(|position| {
-                        (body[..position].trim().is_empty() || body[..position].ends_with('>'))
-                            .then_some((*marker, position))
-                    })
-                })
-                .map(|(marker, position)| {
-                    body.replace_range(position..position + 3, "");
-                    marker
-                });
-        }
-        if let Some(status) = status {
-            let (state, label, icon) = states.iter().find(|(marker, ..)| *marker == status).map_or(
-                (
-                    "todo",
-                    "To do",
-                    r#"<rect width="18" height="18" x="3" y="3" rx="2"/>"#,
-                ),
-                |(_, state, label, icon)| (*state, *label, *icon),
-            );
-            body = body.trim().to_owned();
-            opening = r#"<li class="mdrs-list-item mdrs-task mdrs-task--"#.to_owned();
-            opening.push_str(state);
-            opening.push_str(r#"">"#);
-            body = format!(
-                r#"<span class="mdrs-task-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mdrs-icon">{icon}</svg></span><span class="mdrs-sr-only">{label}: </span><div class="mdrs-task-content">{body}</div>"#
-            );
-        }
-        output.push_str(&opening);
-        output.push_str(&body);
-        output.push_str("</li>");
-        remaining = &remaining[close + 5..];
-    }
-    output.push_str(remaining);
-    output
-}
-
-fn is_list_item_open(html: &str) -> bool {
-    html.starts_with("<li")
-        && html
-            .as_bytes()
-            .get(3)
-            .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>')
-}
-
-fn find_list_item(html: &str) -> Option<usize> {
-    let mut cursor = 0;
-    while let Some(relative) = html[cursor..].find("<li") {
-        let start = cursor + relative;
-        if is_list_item_open(&html[start..]) {
-            return Some(start);
-        }
-        cursor = start + 3;
-    }
-    None
-}
-
-fn matching_list_item_end(html: &str, body_start: usize) -> Option<usize> {
-    let mut depth = 1;
-    let mut cursor = body_start;
-    while cursor < html.len() {
-        let relative = html[cursor..].find('<')?;
-        let tag_start = cursor + relative;
-        if is_list_item_open(&html[tag_start..]) {
-            depth += 1;
-        } else if html[tag_start..].starts_with("</li>") {
-            depth -= 1;
-            if depth == 0 {
-                return Some(tag_start);
-            }
-        }
-        cursor = tag_start + 1;
-    }
-    None
-}
-
 fn restore_code_block(html: &str, language: &str, _class_name: &str) -> String {
     let marker = format!("<pre><code class=\"language-{language}\">");
     let mut output = String::with_capacity(html.len());
@@ -689,7 +548,8 @@ fn restore_code_block(html: &str, language: &str, _class_name: &str) -> String {
         };
         let body_end = body_start + end;
         let body = &remaining[body_start..body_end];
-        let encoded = encode_uri_component(&decode_code_block_entities(body));
+        let source = decode_code_block_entities(body);
+        let encoded = encode_uri_component(source.strip_suffix('\n').unwrap_or(&source));
         if language == "mermaid" {
             output.push_str("<div class=\"mdrs-mermaid\"><div class=\"mdrs-mermaid-display\"><div class=\"mdrs-mermaid-loading\"><span class=\"mdrs-spinner\"></span><span>Rendering diagram…</span></div></div><div class=\"mdrs-mermaid-source\" hidden data-mdrs-source=\"");
             output.push_str(&encoded);
@@ -961,49 +821,6 @@ mod tests {
         assert_eq!(render_math(html).unwrap(), html);
         let html = "<span class=\"math math-inline\">\\undefinedcommand</span>";
         assert_eq!(render_math(html).unwrap(), html);
-    }
-
-    #[test]
-    fn skips_tags_that_only_start_with_li() {
-        let html = "<svg><line x1=\"1\"/></svg><link rel=\"x\"><ul><li>[*] going</li>\
-<li class=\"a\">[?] asked</li></ul>";
-        let output = restore_task_states(html);
-        assert!(output.starts_with("<svg><line x1=\"1\"/></svg><link rel=\"x\"><ul>"));
-        assert!(output.contains("mdrs-task--in-progress"));
-        assert!(output.contains("mdrs-task--question"));
-        assert!(!output.contains("[*]"));
-        assert!(!output.contains("[?]"));
-        assert_eq!(restore_task_states("<ul><li class"), "<ul><li class");
-    }
-
-    #[test]
-    fn restores_every_task_state() {
-        let html = "<ul><li><input type=\"checkbox\" checked disabled> done</li>\
-<li><input type=\"checkbox\" disabled> todo</li>\
-<li>[*] going</li><li>[/] failed</li><li>[-] skipped</li><li>[!] important</li><li>[?] question</li>\
-<li>[x] ticked</li><li><p>plain</p><ul><li>[x] nested</li></ul></li><li>text [x] late</li></ul>";
-        let output = restore_task_states(html);
-        for state in [
-            "done",
-            "todo",
-            "in-progress",
-            "failed",
-            "skipped",
-            "important",
-            "question",
-        ] {
-            assert!(output.contains(&format!("mdrs-task--{state}")), "{state}");
-        }
-        assert_eq!(output.matches("mdrs-task--done").count(), 3);
-        assert!(output.contains("text [x] late"));
-    }
-
-    #[test]
-    fn tolerates_truncated_lists() {
-        assert_eq!(restore_task_states("<li"), "<li");
-        assert_eq!(restore_task_states("<li>open"), "<li>open");
-        assert_eq!(restore_task_states("<li>open<"), "<li>open<");
-        assert_eq!(matching_list_item_end("<li>open<", 4), None);
     }
 
     #[test]
