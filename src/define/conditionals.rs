@@ -144,6 +144,8 @@ fn inline_directive(expression: &str) -> Option<Directive> {
 struct Resolver<'a, 'f> {
     scope: &'a Scope,
     fetcher: &'a DocumentFetcher<'f>,
+    validate: bool,
+    errors: std::cell::RefCell<Vec<String>>,
 }
 
 impl Resolver<'_, '_> {
@@ -173,34 +175,59 @@ impl Resolver<'_, '_> {
         Ok(None)
     }
 
+    fn check_all(&self, group: Group, output: &mut Vec<String>) {
+        for (condition, body) in group.branches {
+            if let Some(source) = condition
+                && let Err(message) = self.condition(&source)
+            {
+                self.errors.borrow_mut().push(message);
+            }
+            self.render(body, output);
+        }
+    }
+
     fn render(&self, nodes: Vec<Node>, output: &mut Vec<String>) {
         for node in nodes {
             match node {
                 Node::Leaf(text) => output.push(text),
+                Node::Group(group) if self.validate => self.check_all(group, output),
                 Node::Group(group) => match self.pick(group) {
                     Ok(chosen) => {
                         if let Some(body) = chosen {
                             self.render(body, output);
                         }
                     }
-                    Err(message) => output.push(error_marker(&message)),
+                    Err(message) => {
+                        output.push(error_marker(&message));
+                        self.errors.borrow_mut().push(message);
+                    }
                 },
             }
         }
     }
 }
 
-fn parse_blocks(lines: &[&str]) -> Vec<Node> {
+fn parse_blocks(lines: &[&str], errors: &mut Vec<String>) -> Vec<Node> {
     let mut stack = Stack::new(MAX_BLOCK_DEPTH);
     for (index, line) in lines.iter().enumerate() {
-        if let Some(next) = block_directive(line)
-            && stack.apply(next, index)
-        {
-            continue;
+        if let Some(next) = block_directive(line) {
+            let kind = next.kind;
+            if stack.apply(next, index) {
+                continue;
+            }
+            if kind != Kind::If {
+                errors.push(format!(
+                    "'{}' has no matching :::if",
+                    line.trim_matches(is_js_space)
+                ));
+            }
         }
         stack.body().push(Node::Leaf((*line).to_owned()));
     }
-    if let Some(&(_, start)) = stack.open.first() {
+    if let Some((group, start)) = stack.open.first() {
+        let condition = group.branches[0].0.as_deref().unwrap_or_default();
+        errors.push(format!("':::if {condition}' is never closed with :::endif"));
+        let start = *start;
         stack.root.extend(
             lines[start..]
                 .iter()
@@ -210,7 +237,7 @@ fn parse_blocks(lines: &[&str]) -> Vec<Node> {
     stack.root
 }
 
-fn parse_inline(text: &str) -> Vec<Node> {
+fn parse_inline(text: &str, errors: &mut Vec<String>) -> Vec<Node> {
     let source = Source::new(text);
     let mut stack = Stack::new(MAX_INLINE_DEPTH);
     let mut cursor = 0;
@@ -235,6 +262,7 @@ fn parse_inline(text: &str) -> Vec<Node> {
             Kind::Endif => "${endif} has no matching ${if}".to_owned(),
         };
         stack.body().push(Node::Leaf(error_marker(&message)));
+        errors.push(message);
     }
     if cursor < source.len() {
         stack
@@ -247,8 +275,22 @@ fn parse_inline(text: &str) -> Vec<Node> {
         let body = stack.body();
         body.push(Node::Leaf(error_marker(&message)));
         body.extend(group.branches.into_iter().flat_map(|(_, nodes)| nodes));
+        errors.push(message);
     }
     stack.root
+}
+
+pub(crate) fn sources(markdown: &str) -> Vec<String> {
+    markdown
+        .split('\n')
+        .filter_map(|line| {
+            let line = line.strip_suffix('\r').unwrap_or(line);
+            let directive = block_directive(line)?;
+            matches!(directive.kind, Kind::If | Kind::Elif)
+                .then_some(directive.condition)
+                .flatten()
+        })
+        .collect()
 }
 
 pub(crate) fn resolve(
@@ -257,22 +299,42 @@ pub(crate) fn resolve(
     fetcher: &DocumentFetcher<'_>,
     inline: bool,
 ) -> String {
-    let resolver = Resolver { scope, fetcher };
+    resolve_checked(markdown, scope, fetcher, inline, false).0
+}
+
+pub(crate) fn resolve_checked(
+    markdown: &str,
+    scope: &Scope,
+    fetcher: &DocumentFetcher<'_>,
+    inline: bool,
+    validate: bool,
+) -> (String, Vec<String>) {
+    let resolver = Resolver {
+        scope,
+        fetcher,
+        validate,
+        errors: std::cell::RefCell::default(),
+    };
+    let mut parse_errors = Vec::new();
     let mut code = Store::default();
     let text = protect_fenced_code(markdown, &mut code);
     let mut text = protect_inline_code(&text, &mut code);
     let lines: Vec<&str> = text.split('\n').collect();
     if lines.iter().any(|line| block_directive(line).is_some()) {
         let mut output = Vec::with_capacity(lines.len());
-        resolver.render(parse_blocks(&lines), &mut output);
+        let nodes = parse_blocks(&lines, &mut parse_errors);
+        resolver.errors.borrow_mut().append(&mut parse_errors);
+        resolver.render(nodes, &mut output);
         text = output.join("\n");
     }
     if inline && text.contains("${") {
         let mut output = Vec::new();
-        resolver.render(parse_inline(&text), &mut output);
+        let nodes = parse_inline(&text, &mut parse_errors);
+        resolver.errors.borrow_mut().append(&mut parse_errors);
+        resolver.render(nodes, &mut output);
         text = output.concat();
     }
-    code.restore(&text)
+    (code.restore(&text), resolver.errors.into_inner())
 }
 
 #[cfg(test)]

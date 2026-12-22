@@ -42,6 +42,8 @@ fn svg(source: &str, index: usize) -> Option<String> {
         .ok()
         .map(|rendered| rendered.svg)
         .filter(|svg| is_safe(svg))
+        // Canonical sanitizer form, so sanitizing the page again leaves the diagram unchanged.
+        .map(|svg| crate::sanitize::sanitize_html(&svg))
 }
 
 const SVG_TAGS: [&str; 20] = [

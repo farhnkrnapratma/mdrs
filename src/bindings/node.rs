@@ -144,6 +144,108 @@ pub fn resolve_with_responses(markdown: String, responses_json: String) -> Resul
         .map_err(|error| Error::from_reason(error.to_string()))
 }
 
+#[napi(js_name = "renderMarkdownUnsafe")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn render_unsafe(markdown: String, options: Option<BindingRenderOptions>) -> Result<String> {
+    let options = options.unwrap_or_default().into_options()?;
+    super::render_unsafe(&markdown, None, &options).map_err(Error::from_reason)
+}
+
+#[napi(js_name = "renderMarkdownUnsafeWithResponses")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn render_unsafe_with_responses(
+    markdown: String,
+    responses_json: String,
+    options: Option<BindingRenderOptions>,
+) -> Result<String> {
+    let options = options.unwrap_or_default().into_options()?;
+    super::render_unsafe(&markdown, Some(&responses_json), &options).map_err(Error::from_reason)
+}
+
+#[napi(js_name = "getValidationUrls")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn validation_urls(markdown: String, responses_json: String) -> Result<Vec<String>> {
+    super::validation_urls(&markdown, Some(&responses_json)).map_err(Error::from_reason)
+}
+
+#[napi(js_name = "validateDefineForSaveWithResponses")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn validation_with_responses(markdown: String, responses_json: String) -> Result<String> {
+    super::validation_json(&markdown, Some(&responses_json)).map_err(Error::from_reason)
+}
+
+#[napi(js_name = "sanitizeHtml")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn sanitize_html(html: String) -> String {
+    crate::sanitize_html(&html)
+}
+
+#[napi(js_name = "sanitizeUrl")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn sanitize_url(href: String) -> Option<String> {
+    crate::sanitize_url(&href).map(str::to_owned)
+}
+
+#[napi(js_name = "decodeHtmlEntities")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn decode_entities(text: String) -> String {
+    crate::decode_html_entities(&text)
+}
+
+#[napi(js_name = "markdownToPlainText")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn plain_text(markdown: String) -> String {
+    crate::markdown_to_plain_text(&markdown)
+}
+
+#[napi(js_name = "usesLiveData")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn live_data(markdown: String) -> bool {
+    crate::uses_live_data(&markdown)
+}
+
+#[napi(js_name = "checkGetUrl")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn get_url(value: String) -> Result<String> {
+    crate::check_get_url(&value).map_err(Error::from_reason)
+}
+
+#[napi(js_name = "injectHeadingIds")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn heading_ids(html: String) -> String {
+    crate::inject_heading_ids(&html)
+}
+
+#[napi(js_name = "prefixHashLinks")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn hash_links(html: String) -> String {
+    crate::prefix_hash_links(&html)
+}
+
+#[napi(js_name = "extractHeadingsJson")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn headings(html: String) -> String {
+    super::headings_json(&html)
+}
+
+#[napi(js_name = "extractFrontmatterJson")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn frontmatter(markdown: String) -> String {
+    super::frontmatter_json(&markdown)
+}
+
+#[napi(js_name = "importPostDocumentJson")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn imported(text: String) -> String {
+    super::imported_json(&text)
+}
+
+#[napi(js_name = "extractDefineBlockJson")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn define_block(markdown: String) -> String {
+    super::define_block_json(&markdown)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +287,40 @@ mod tests {
         let resolved = resolve_with_responses(source.to_owned(), data.to_owned())
             .expect("data define resolution should succeed");
         assert!(resolved.contains("Ada"));
+
+        assert!(
+            render_unsafe("# A".to_owned(), None)
+                .expect("unsafe")
+                .starts_with("<h1")
+        );
+        assert!(
+            render_unsafe_with_responses(source.to_owned(), data.to_owned(), None)
+                .expect("unsafe data")
+                .contains("Ada")
+        );
+        assert_eq!(
+            validation_urls(source.to_owned(), "{}".to_owned()).expect("validation urls"),
+            ["https://data.example/author.json"]
+        );
+        assert!(
+            validation_with_responses(source.to_owned(), data.to_owned())
+                .expect("validation")
+                .starts_with(r#"{"ok":true"#)
+        );
+        assert_eq!(sanitize_html("<script>x</script>".to_owned()), "");
+        assert_eq!(sanitize_url("javascript:x".to_owned()), None);
+        assert_eq!(decode_entities("&amp;".to_owned()), "&");
+        assert_eq!(plain_text("**a**".to_owned()), "a");
+        assert!(live_data(source.to_owned()));
+        assert!(get_url("http://x.example".to_owned()).is_err());
+        assert!(heading_ids("<h2>A</h2>".to_owned()).contains("id=\"mdrs-a\""));
+        assert!(
+            hash_links("<h2 id=\"mdrs-a\">A</h2><a href=\"#a\">a</a>".to_owned())
+                .contains("\"#mdrs-a\"")
+        );
+        assert!(headings("<h2 id=\"a\">A</h2>".to_owned()).contains(r#""level":2"#));
+        assert!(frontmatter("---\na: 1\n---\n".to_owned()).contains(r#""a":1"#));
+        assert!(imported("---\ntitle: T\n---\n".to_owned()).contains(r#""title":"T""#));
+        assert!(define_block(":::define\na: 1\n:::\n".to_owned()).contains(r#""raw":"a: 1""#));
     }
 }

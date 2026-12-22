@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const native = await import("../index.js");
-const wasm = await import("../lazy.js");
+const native = await import("../dist/index.js");
+const wasm = await import("../dist/lazy.js");
 
 await wasm.load(readFileSync(join(root, "wasm/mdrs_bg.wasm")));
 
@@ -22,6 +22,9 @@ const documents = [
   "- [x] done\n- [ ] todo\n- [-] dropped\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nNote[^1].\n\n[^1]: Footnote.",
   "<script>alert(1)</script><a href=\"javascript:alert(1)\">x</a><b onclick=\"x\">y</b>",
   "## One\n\n### Two\n\n[jump](#two)\n\n## Café \u{1F600}",
+  "---\ntitle: \" Post \"\ntags: a, b\nextra: 1\n---\n\n# Body &amp; more",
+  "---\n- not a mapping\n---\nBody",
+  ":::define\n:::\n\n:::define\nx: 1\n:::\n:::if missing\nA\n:::elif\nB\n${nope}",
 ];
 const optionSets = [
   undefined,
@@ -35,19 +38,21 @@ const data = JSON.stringify({
   "https://data.example/other.json": { error: "HTTP 404" },
 });
 
+type Api = typeof native;
+
 let checks = 0;
-const same = (call) => {
+const same = (call: (api: Api) => unknown) => {
   let expected;
   let actual;
   try {
     expected = { value: call(native) };
   } catch (error) {
-    expected = { error: String(error.message ?? error) };
+    expected = { error: String((error as Error).message ?? error) };
   }
   try {
     actual = { value: call(wasm) };
   } catch (error) {
-    actual = { error: String(error.message ?? error) };
+    actual = { error: String((error as Error).message ?? error) };
   }
   assert.deepEqual(actual, expected);
   checks += 1;
@@ -57,9 +62,22 @@ for (const source of documents) {
   same((api) => api.resolveDefines(source));
   same((api) => api.resolveDefinesWithResponses(source, data));
   same((api) => api.getUrls(source, data));
+  same((api) => api.markdownToPlainText(source));
+  same((api) => api.usesLiveData(source));
+  same((api) => api.extractFrontmatter(source));
+  same((api) => api.importPostDocument(source));
+  same((api) => api.extractDefineBlock(source));
+  same((api) => api.decodeHtmlEntities(source));
+  same((api) => api.sanitizeHtml(source));
   for (const options of optionSets) {
     same((api) => api.renderMarkdown(source, options));
     same((api) => api.renderMarkdownWithResponses(source, data, options));
+    same((api) => api.renderMarkdownUnsafe(source, options));
+    same((api) => api.renderMarkdownUnsafeWithResponses(source, data, options));
+    same((api) => {
+      const html = api.renderMarkdown(source, options);
+      return [api.injectHeadingIds(html), api.prefixHashLinks(api.injectHeadingIds(html)), api.extractHeadings(html)];
+    });
     same((api) => structuredClone(api.prepareMarkdownPage(source, options)));
     same((api) => structuredClone(api.prepareMarkdownPageWithResponses(source, data, options)));
   }
@@ -67,7 +85,19 @@ for (const source of documents) {
 same((api) => api.renderMarkdown("x", { diagrams: "svg" }));
 same((api) => api.renderMarkdownWithResponses("x", "{not json"));
 same((api) => api.renderMarkdown("Hello ${missing}"));
-const fetcher = async (url) => {
+for (const href of ["https://a.example/x", "http://a.example", "javascript:alert(1)", " mailto:a@b.example ", "#top"])
+  same((api) => api.sanitizeUrl(href));
+for (const value of ["https://a.example/x", "http://a.example", "https://10.0.0.1/", "https://u:p@a.example/", "nope"])
+  same((api) => api.checkGetUrl(value));
+for (const api of [native, wasm]) {
+  assert.equal(api.decodeHtmlEntities(null), "");
+  assert.throws(() => api.checkGetUrl("http://a.example"), (error: unknown) => error instanceof api.DefineError && /must use https/.test((error as Error).message));
+  await assert.rejects(api.unavailableFetcher()("https://a.example/"), (error: unknown) => error instanceof api.DefineError);
+  assert.equal(api.RENDER_VERSION, 9);
+  assert.equal(api.MAX_DOCUMENT_LENGTH, 500_000);
+  checks += 5;
+}
+const fetcher = async (url: string) => {
   if (url.endsWith("/site.json")) return site;
   throw new Error(`HTTP 404 for ${url}`);
 };
@@ -80,7 +110,15 @@ for (const api of [native, wasm]) {
   const page = await api.prepareMarkdownPageWithFetcher(dependent, fetcher);
   assert.match(page.html, /Hi Ada\./);
   assert.match(await api.resolveDefinesWithFetcher(dependent, fetcher), /Hi Ada\./);
-  checks += 3;
+  assert.match(await api.renderMarkdownUnsafeWithFetcher(dependent, fetcher), /Hi Ada\./);
+  const validation = await api.validateDefineForSave(
+    ":::define\nname: get('https://data.example/site.json', '.name')\n:::\n:::if false\n${get('https://data.example/nope.json', '.x')}\n:::endif",
+    fetcher,
+  );
+  assert.equal(validation.ok, false);
+  assert.match(validation.errors[0].message, /HTTP 404 for https:\/\/data\.example\/nope\.json/);
+  assert.deepEqual(await api.validateDefineForSave(":::define\nx: 1\n:::\n${x}", api.unavailableFetcher()), { ok: true, errors: [] });
+  checks += 6;
 }
 for (const path of ["a/b.mdrs", "C.MDRS", ".mdrs", "a.md"]) same((api) => api.isMdrsPath(path));
 assert.equal(wasm.FILE_EXTENSION, native.FILE_EXTENSION);

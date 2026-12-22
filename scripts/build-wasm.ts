@@ -8,9 +8,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = "target/wasm";
 const out = join(root, "wasm");
 
-const run = (command, args) => execFileSync(command, args, { cwd: root, stdio: "inherit" });
+const run = (command: string, args: string[]) => execFileSync(command, args, { cwd: root, stdio: "inherit" });
 
-function wasmOpt() {
+function wasmOpt(): string {
   const cache = join(homedir(), ".cache/.wasm-pack");
   if (existsSync(cache))
     for (const entry of readdirSync(cache).filter((name) => name.startsWith("wasm-opt-"))) {

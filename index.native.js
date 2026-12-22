@@ -1029,21 +1029,53 @@ if (
 }
 
 const {
+  checkGetUrl,
+  decodeHtmlEntities,
+  extractDefineBlockJson,
+  extractFrontmatterJson,
+  extractHeadingsJson,
   getUrls,
+  getValidationUrls,
+  importPostDocumentJson,
+  injectHeadingIds,
   isMdrsPath,
+  markdownToPlainText,
+  prefixHashLinks,
   prepareMarkdownPage,
   prepareMarkdownPageWithResponses,
   renderMarkdown,
+  renderMarkdownUnsafe,
+  renderMarkdownUnsafeWithResponses,
   renderMarkdownWithResponses,
   resolveDefines,
   resolveDefinesWithResponses,
+  sanitizeHtml,
+  sanitizeUrl,
+  usesLiveData,
+  validateDefineForSaveWithResponses,
 } = nativeBinding;
+export { checkGetUrl };
+export { decodeHtmlEntities };
+export { extractDefineBlockJson };
+export { extractFrontmatterJson };
+export { extractHeadingsJson };
 export { getUrls };
+export { getValidationUrls };
+export { importPostDocumentJson };
+export { injectHeadingIds };
 export { isMdrsPath };
+export { markdownToPlainText };
+export { prefixHashLinks };
 export { prepareMarkdownPage };
 export { prepareMarkdownPageWithResponses };
 export { renderMarkdown };
+export { renderMarkdownUnsafe };
+export { renderMarkdownUnsafeWithResponses };
 export { renderMarkdownWithResponses };
 export { resolveDefines };
 export { resolveDefinesWithResponses };
+export { sanitizeHtml };
+export { sanitizeUrl };
+export { usesLiveData };
+export { validateDefineForSaveWithResponses };
 export const __napiBindingTarget = __napiLoadedBindingTarget;

@@ -67,6 +67,29 @@ fn evaluate(expression: &str, scope: &Scope, fetcher: &DocumentFetcher<'_>) -> S
     }
 }
 
+pub(crate) fn check_body(body: &str, scope: &Scope, fetcher: &DocumentFetcher<'_>) -> Vec<String> {
+    let mut code = Store::default();
+    let text = protect_fenced_code(body, &mut code);
+    let text = protect_inline_code(&text, &mut code);
+    let source = Source::new(&text);
+    let context = Context {
+        scope,
+        allow_this: false,
+        fetcher,
+    };
+    let mut errors: Vec<String> = scan(&source)
+        .iter()
+        .rev()
+        .filter_map(|token| {
+            Parser::complete(&token.expression)
+                .and_then(|expr| context.evaluate(&expr))
+                .err()
+        })
+        .collect();
+    errors.reverse();
+    errors
+}
+
 pub(crate) fn protect(markdown: &str, store: &mut Store) -> String {
     let mut code = Store::default();
     let text = protect_fenced_code(markdown, &mut code);
