@@ -52,7 +52,7 @@ impl Frame {
     }
 }
 
-fn attr<'a>(attrs: &'a Attrs, name: &str) -> Option<&'a str> {
+pub(crate) fn attr<'a>(attrs: &'a Attrs, name: &str) -> Option<&'a str> {
     attrs
         .iter()
         .rev()
@@ -64,7 +64,7 @@ fn is_word(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_'
 }
 
-pub(crate) fn parse_attrs(source: &str) -> Attrs {
+fn attr_matches(source: &str) -> Vec<(usize, usize, String, String)> {
     let mut attrs = Vec::new();
     let mut index = 0;
     while index < source.len() {
@@ -105,10 +105,34 @@ pub(crate) fn parse_attrs(source: &str) -> Attrs {
             index += step;
             continue;
         };
-        attrs.push((rest[..name_len].to_ascii_lowercase(), value));
-        index += name_len + 2 + end + 1;
+        let length = name_len + 2 + end + 1;
+        attrs.push((
+            index,
+            index + length,
+            rest[..name_len].to_ascii_lowercase(),
+            value,
+        ));
+        index += length;
     }
     attrs
+}
+
+pub(crate) fn parse_attrs(source: &str) -> Attrs {
+    attr_matches(source)
+        .into_iter()
+        .map(|(_, _, name, value)| (name, value))
+        .collect()
+}
+
+pub(crate) fn strip_attrs(source: &str) -> String {
+    let mut output = String::with_capacity(source.len());
+    let mut cursor = 0;
+    for (start, end, ..) in attr_matches(source) {
+        output.push_str(&source[cursor..start]);
+        cursor = end;
+    }
+    output.push_str(&source[cursor..]);
+    output
 }
 
 struct Store(Vec<String>);

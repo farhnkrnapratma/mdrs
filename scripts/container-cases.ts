@@ -59,3 +59,33 @@ export const containerCases = [
   '> :::embed url="https://youtu.be/q1"',
   ':::note title="`x"\n:::',
 ];
+
+export const stepCases = [
+  '<div class="mdrs-steps"><ol class="mdrs-list"><li class="mdrs-list-item">One</li><li>Two</li></ol></div>',
+  '<div class="mdrs-steps"><ul class="mdrs-list x"><li class="mdrs-list-item"><span class="mdrs-list-marker" aria-hidden="true"></span><div class="mdrs-list-content">A</div></li></ul></div>',
+  '<div class="mdrs-steps"><p>Intro</p><h3>One</h3><p>a</p><h2>Two</h2><h4>Three</h4></div>',
+  '<div class="mdrs-steps"><h3>Only</h3></div>',
+  '<div class="mdrs-steps"><p>plain</p></div>',
+  '<div class="mdrs-steps"><ol><li>open',
+  '<div class="mdrs-steps"><ol><li>no close</ol></div>',
+  '<div class="mdrs-steps"><olx>no</olx><h5>x</h5></div>',
+  '<div class="mdrs-steps"><ol data-class="a" start="2"><li data-x="1" class="c">x</li></ol><ul><li>y</li></ul></div>',
+  '<div class="mdrs-steps"><ul><li>never closed list</div>',
+  '<div class="mdrs-steps"><div>nested</div><ol><li>a</li></ol></div>after<div class="mdrs-steps"',
+  '<div class="mdrs-steps"><ol><li><span class="mdrs-list-marker" x>z</span>keep</li></ol></div>',
+  '<div class="mdrs-steps">',
+  '<div class="mdrs-steps"><ol class="x><li>a</li></ol></div>',
+  '<div class="mdrs-steps"><ol><li</ol></div>',
+  '<div class="mdrs-steps"><ol</div>',
+];
+
+export const renderCases = [
+  '```TypeScript filename=" a&b.ts " mark=1,3..9,0,x,2..1\nl1\nl2\nl3\n```',
+  '```\nplain\n\n```',
+  '    indented\n    code',
+  '```js mark=2 filename="x"\none\n```',
+  '```js data-mark=2 xmark=1\none\ntwo\n```',
+  '```\n```',
+  '```Mermaid\ngraph TD\n```',
+  '```js mark=x mark=2\na\nb\n```',
+];

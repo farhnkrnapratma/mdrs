@@ -1,4 +1,10 @@
-use pulldown_cmark::{Alignment, CowStr, Event, Tag, TagEnd};
+use std::fmt::Write as _;
+
+use pulldown_cmark::{Alignment, CodeBlockKind, CowStr, Event, Tag, TagEnd};
+
+use crate::containers::{attr, parse_attrs, strip_attrs};
+use crate::markdown::encode_uri_component;
+use crate::sanitize::escape_html;
 
 const TASKS: [(char, &str, &str, &str); 7] = [
     (
@@ -115,7 +121,125 @@ fn html(markup: String) -> Event<'static> {
     Event::Html(CowStr::from(markup))
 }
 
-pub(crate) fn map_blocks(mut events: Vec<Event<'_>>) -> Vec<Event<'_>> {
+fn fence_mark(rest: &str) -> &str {
+    let mut search = rest;
+    let mut offset = 0;
+    while let Some(found) = search.find("mark=") {
+        let at = offset + found;
+        if at == 0 || rest[..at].ends_with(char::is_whitespace) {
+            let value = &rest[at + 5..];
+            let end = value
+                .find(|ch: char| !(ch.is_ascii_digit() || ch == '.' || ch == ','))
+                .unwrap_or(value.len());
+            if end > 0 {
+                return &value[..end];
+            }
+        }
+        offset = at + 5;
+        search = &rest[offset..];
+    }
+    ""
+}
+
+fn highlighted_lines(spec: &str, total: usize) -> Vec<usize> {
+    let number = |value: &str| {
+        (!value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+            .then(|| value.parse::<usize>().unwrap_or(usize::MAX))
+    };
+    let mut lines = Vec::new();
+    for part in spec.split(',').map(str::trim) {
+        if let Some((start, end)) = part.split_once("..")
+            && let (Some(start), Some(end)) = (number(start), number(end))
+        {
+            lines.extend(start.max(1)..=end.min(total));
+        } else if let Some(line) = number(part).filter(|line| (1..=total).contains(line)) {
+            lines.push(line);
+        }
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+}
+
+fn code_block(info: &str, text: &str) -> String {
+    let trimmed = info.trim();
+    let lang_end = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
+    let lang = trimmed[..lang_end].to_lowercase();
+    let rest = &trimmed[lang_end..];
+    if lang == "mermaid" {
+        return format!(
+            "<div class=\"mdrs-mermaid\"><div class=\"mdrs-mermaid-display\"><div class=\"mdrs-mermaid-loading\"><span class=\"mdrs-spinner\"></span><span>Rendering diagram…</span></div></div><div class=\"mdrs-mermaid-source\" hidden data-mdrs-source=\"{}\"></div></div>\n",
+            encode_uri_component(text)
+        );
+    }
+    if lang == "chart" {
+        return format!(
+            "<div class=\"mdrs-chart\" data-mdrs-chart=\"{}\"><div class=\"mdrs-chart-loading\"><span class=\"mdrs-spinner\"></span>Loading chart visualization…</div></div>\n",
+            encode_uri_component(text)
+        );
+    }
+    let attrs = parse_attrs(rest);
+    let filename = attr(&attrs, "filename").map_or("", str::trim);
+    let stripped = strip_attrs(rest);
+    let total = text.strip_suffix('\n').unwrap_or(text).split('\n').count();
+    let lines = highlighted_lines(fence_mark(&stripped), total);
+    let mut pre = String::new();
+    if !lines.is_empty() {
+        let joined: Vec<String> = lines.iter().map(usize::to_string).collect();
+        let _ = write!(pre, " data-mdrs-highlight-lines=\"{}\"", joined.join(","));
+    }
+    if !filename.is_empty() {
+        let _ = write!(
+            pre,
+            " data-mdrs-filename=\"{}\"",
+            crate::sanitize::escape_attr(filename)
+        );
+    }
+    let class = if lang.is_empty() {
+        String::new()
+    } else {
+        format!(" class=\"language-{}\"", escape_html(&lang))
+    };
+    let code = if text.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", escape_html(text.strip_suffix('\n').unwrap_or(text)))
+    };
+    format!("<pre{pre}><code{class}>{code}</code></pre>\n")
+}
+
+fn map_code_blocks(events: Vec<Event<'_>>) -> Vec<Event<'_>> {
+    let mut out = Vec::with_capacity(events.len());
+    let mut block: Option<(String, String)> = None;
+    for event in events {
+        match event {
+            Event::Start(Tag::CodeBlock(kind)) => {
+                let info = match kind {
+                    CodeBlockKind::Fenced(info) => info.to_string(),
+                    CodeBlockKind::Indented => String::new(),
+                };
+                block = Some((info, String::new()));
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                let (info, text) = block.take().unwrap_or_default();
+                let text = match text.strip_suffix('\n') {
+                    Some(body) if !body.is_empty() && !body.ends_with('\n') => body,
+                    _ => &text,
+                };
+                out.push(Event::Html(CowStr::from(code_block(&info, text))));
+            }
+            Event::Text(text) => match block.as_mut() {
+                Some((_, body)) => body.push_str(&text),
+                None => out.push(Event::Text(text)),
+            },
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+pub(crate) fn map_blocks(events: Vec<Event<'_>>) -> Vec<Event<'_>> {
+    let mut events = map_code_blocks(events);
     let loose = loose_lists(&events);
     let mut lists = 0;
     let mut closers: Vec<&str> = Vec::new();

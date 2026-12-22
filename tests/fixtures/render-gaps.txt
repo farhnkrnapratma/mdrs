@@ -3,9 +3,6 @@
 02-extensions/03-callouts#2
 02-extensions/03-callouts#3
 02-extensions/05-tabs-and-snippets#1
-02-extensions/06-steps#1
-02-extensions/07-code-blocks#1
-02-extensions/07-code-blocks#2
 02-extensions/09-media-and-embeds#4
 02-extensions/10-math#2
 02-extensions/10-math#3

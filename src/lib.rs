@@ -12,6 +12,7 @@ mod diagrams;
 mod footnotes;
 mod markdown;
 mod sanitize;
+mod steps;
 
 #[cfg(any(feature = "napi", feature = "wasm"))]
 mod bindings;

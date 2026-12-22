@@ -4,7 +4,7 @@
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { containerCases } from "./container-cases";
+import { containerCases, renderCases, stepCases } from "./container-cases";
 
 const idstead = resolve(process.env.IDSTEAD_DIR ?? "../idstead");
 const { renderMarkdown } = (await import(
@@ -46,6 +46,9 @@ for (const file of files) {
     }
   }
 }
+for (const [index, source] of renderCases.entries()) {
+  cases.push({ name: `extra#${index + 1}`, source, html: await renderMarkdown(source, undefined, options) });
+}
 const showcase = readFileSync(join(docs, "SHOWCASE.md"), "utf8");
 try {
   cases.push({ name: "SHOWCASE", source: showcase, html: await renderMarkdown(showcase, undefined, options) });
@@ -63,3 +66,10 @@ const { parseContainers } = (await import(
 const containers = containerCases.map((source) => ({ source, markdown: parseContainers(source) }));
 writeFileSync("tests/fixtures/containers.json", `${JSON.stringify(containers, null, 2)}\n`);
 console.log(`${containers.length} container cases written`);
+
+const { parseSteps } = (await import(join(idstead, "packages/mdrs/core/src/render/steps.ts"))) as {
+  parseSteps: (html: string) => string;
+};
+const steps = stepCases.map((source) => ({ source, html: parseSteps(source) }));
+writeFileSync("tests/fixtures/steps.json", `${JSON.stringify(steps, null, 2)}\n`);
+console.log(`${steps.length} step cases written`);

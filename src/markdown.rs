@@ -435,18 +435,16 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
 
 pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
     if !html.contains("class=\"math ")
-        && !html.contains("<pre><code class=\"language-mermaid\">")
-        && !html.contains("<pre><code class=\"language-chart\">")
         && !html.contains("<h2>References</h2>")
         && !html.contains("<details")
+        && !html.contains("<div class=\"mdrs-steps\"")
         && !html.contains("<p>REFERENCESPLACEMENT</p>")
     {
         return Ok(html.to_owned());
     }
-    let mut output = render_math(html)?;
-    output = restore_code_block(&output, "mermaid", "mdrs-mermaid");
-    let output = restore_code_block(&output, "chart", "mdrs-chart");
+    let output = render_math(html)?;
     let output = crate::details::parse_details_blocks(&output);
+    let output = crate::steps::parse_steps(&output);
     let output = output.replace(
         "<h2>References</h2>",
         "<h2><span class=\"mdrs-references\">References</span></h2>",
@@ -538,37 +536,6 @@ pub(crate) fn mark_references(html: &str) -> String {
         "<h2>References</h2>",
         "<h2><span class=\"mdrs-references\">References</span></h2>",
     )
-}
-
-fn restore_code_block(html: &str, language: &str, _class_name: &str) -> String {
-    let marker = format!("<pre><code class=\"language-{language}\">");
-    let mut output = String::with_capacity(html.len());
-    let mut remaining = html;
-    while let Some(start) = remaining.find(&marker) {
-        output.push_str(&remaining[..start]);
-        let body_start = start + marker.len();
-        let Some(end) = remaining[body_start..].find("</code></pre>") else {
-            output.push_str(&remaining[start..]);
-            return output;
-        };
-        let body_end = body_start + end;
-        let body = &remaining[body_start..body_end];
-        let source = decode_code_block_entities(body);
-        let encoded = encode_uri_component(source.strip_suffix('\n').unwrap_or(&source));
-        if language == "mermaid" {
-            output.push_str("<div class=\"mdrs-mermaid\"><div class=\"mdrs-mermaid-display\"><div class=\"mdrs-mermaid-loading\"><span class=\"mdrs-spinner\"></span><span>Rendering diagram…</span></div></div><div class=\"mdrs-mermaid-source\" hidden data-mdrs-source=\"");
-            output.push_str(&encoded);
-            output.push_str("\"></div></div>");
-        } else {
-            output.push_str("<div class=\"mdrs-chart\" data-mdrs-chart=\"");
-            output.push_str(&encoded);
-            output.push_str("\"><div class=\"mdrs-chart-loading\"><span class=\"mdrs-spinner\"></span>Loading chart visualization…</div></div>");
-        }
-        remaining = &remaining[body_end + "</code></pre>".len()..];
-    }
-
-    output.push_str(remaining);
-    output
 }
 
 pub(crate) fn encode_uri_component(value: &str) -> String {
@@ -821,14 +788,7 @@ mod tests {
     }
 
     #[test]
-    fn restores_diagram_and_chart_blocks() {
-        let html = "<pre><code class=\"language-mermaid\">a --&gt; b</code></pre>\
-<pre><code class=\"language-chart\">{&quot;a&quot;: 1}</code></pre>";
-        let output = restore_extensions(html).unwrap();
-        assert!(output.contains("data-mdrs-source=\"a%20--%3E%20b\""));
-        assert!(output.contains("data-mdrs-chart="));
-        let open = "<pre><code class=\"language-mermaid\">a";
-        assert_eq!(restore_code_block(open, "mermaid", "mdrs-mermaid"), open);
+    fn leaves_plain_html_alone() {
         assert_eq!(restore_extensions("<p>plain</p>").unwrap(), "<p>plain</p>");
     }
 
