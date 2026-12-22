@@ -29,12 +29,12 @@ export declare function isMdrsPath(path: string): boolean
 
 export declare function prepareMarkdownPage(markdown: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage
 
-export declare function prepareMarkdownPageWithData(markdown: string, dataJson: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage
+export declare function prepareMarkdownPageWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage
 
 export declare function renderMarkdown(markdown: string, options?: BindingRenderOptions | undefined | null): string
 
-export declare function renderMarkdownWithData(markdown: string, dataJson: string, options?: BindingRenderOptions | undefined | null): string
+export declare function renderMarkdownWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): string
 
 export declare function resolveDefines(markdown: string): string
 
-export declare function resolveDefinesWithData(markdown: string, dataJson: string): string
+export declare function resolveDefinesWithResponses(markdown: string, responsesJson: string): string

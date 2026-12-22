@@ -33,11 +33,11 @@ check(
 for (const name of [
   "isMdrsPath",
   "renderMarkdown",
-  "renderMarkdownWithData",
+  "renderMarkdownWithResponses",
   "prepareMarkdownPage",
-  "prepareMarkdownPageWithData",
+  "prepareMarkdownPageWithResponses",
   "resolveDefines",
-  "resolveDefinesWithData",
+  "resolveDefinesWithResponses",
 ]) {
   check(
     declarations.includes(`function ${name}(`),

@@ -6,9 +6,9 @@ export {
   FILE_EXTENSION,
   isMdrsPath,
   prepareMarkdownPage,
-  prepareMarkdownPageWithData,
+  prepareMarkdownPageWithResponses,
   renderMarkdown,
-  renderMarkdownWithData,
+  renderMarkdownWithResponses,
   resolveDefines,
-  resolveDefinesWithData,
+  resolveDefinesWithResponses,
 } from "./lazy.js";

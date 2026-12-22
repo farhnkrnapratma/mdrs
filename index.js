@@ -2,9 +2,9 @@ export { FILE_EXTENSION, isMdrsPath } from "./path.js";
 
 export {
   prepareMarkdownPage,
-  prepareMarkdownPageWithData,
+  prepareMarkdownPageWithResponses,
   renderMarkdown,
-  renderMarkdownWithData,
+  renderMarkdownWithResponses,
   resolveDefines,
-  resolveDefinesWithData,
+  resolveDefinesWithResponses,
 } from "./index.native.js";

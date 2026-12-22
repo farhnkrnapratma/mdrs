@@ -6,7 +6,7 @@ use crate::sanitize::escape_html;
 
 pub(crate) struct MathSource {
     key: String,
-    source: String,
+    pub(crate) source: String,
     display: bool,
 }
 

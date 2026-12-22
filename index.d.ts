@@ -26,9 +26,9 @@ export declare function renderMarkdown(
   options?: RenderOptions,
 ): string;
 
-export declare function renderMarkdownWithData(
+export declare function renderMarkdownWithResponses(
   markdown: string,
-  dataJson: string,
+  responsesJson: string,
   options?: RenderOptions,
 ): string;
 
@@ -37,15 +37,15 @@ export declare function prepareMarkdownPage(
   options?: RenderOptions,
 ): PreparedMarkdownPage;
 
-export declare function prepareMarkdownPageWithData(
+export declare function prepareMarkdownPageWithResponses(
   markdown: string,
-  dataJson: string,
+  responsesJson: string,
   options?: RenderOptions,
 ): PreparedMarkdownPage;
 
 export declare function resolveDefines(markdown: string): string;
 
-export declare function resolveDefinesWithData(
+export declare function resolveDefinesWithResponses(
   markdown: string,
-  dataJson: string,
+  responsesJson: string,
 ): string;

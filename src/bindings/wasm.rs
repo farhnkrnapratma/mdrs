@@ -32,10 +32,14 @@ pub fn render(markdown: &str, options: JsValue) -> Result<String, JsError> {
         .map_err(|error| JsError::new(&error.to_string()))
 }
 
-#[wasm_bindgen(js_name = renderMarkdownWithData)]
-pub fn render_with_data(
+fn responses(json: &str) -> Result<super::Responses, JsError> {
+    super::responses(json).map_err(|error| JsError::new(&error))
+}
+
+#[wasm_bindgen(js_name = renderMarkdownWithResponses)]
+pub fn render_with_responses(
     markdown: &str,
-    data_json: &str,
+    responses_json: &str,
     options: JsValue,
 ) -> Result<String, JsError> {
     let options: BindingRenderOptions = if options.is_undefined() || options.is_null() {
@@ -44,9 +48,9 @@ pub fn render_with_data(
         serde_wasm_bindgen::from_value(options).map_err(|error| JsError::new(&error.to_string()))?
     };
     let render_options = options.into_options()?;
-    let data: serde_json::Value = serde_json::from_str(data_json)
-        .map_err(|error| JsError::new(&format!("Invalid MDRS data: {error}")))?;
-    crate::render_markdown_with_data(markdown, &data, &render_options)
+    let map = responses(responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::render_markdown_with_fetcher(markdown, &fetch, &render_options)
         .map_err(|error| JsError::new(&error.to_string()))
 }
 
@@ -68,10 +72,10 @@ pub fn prepare_page(markdown: &str, options: JsValue) -> Result<JsValue, JsError
     serde_wasm_bindgen::to_value(&page).map_err(|error| JsError::new(&error.to_string()))
 }
 
-#[wasm_bindgen(js_name = prepareMarkdownPageWithData)]
-pub fn prepare_page_with_data(
+#[wasm_bindgen(js_name = prepareMarkdownPageWithResponses)]
+pub fn prepare_page_with_responses(
     markdown: &str,
-    data_json: &str,
+    responses_json: &str,
     options: JsValue,
 ) -> Result<JsValue, JsError> {
     let options: BindingRenderOptions = if options.is_undefined() || options.is_null() {
@@ -80,9 +84,9 @@ pub fn prepare_page_with_data(
         serde_wasm_bindgen::from_value(options).map_err(|error| JsError::new(&error.to_string()))?
     };
     let render_options = options.into_options()?;
-    let data: serde_json::Value = serde_json::from_str(data_json)
-        .map_err(|error| JsError::new(&format!("Invalid MDRS data: {error}")))?;
-    let page = crate::prepare_markdown_page_with_data(markdown, &data, &render_options)
+    let map = responses(responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    let page = crate::prepare_markdown_page_with_fetcher(markdown, &fetch, &render_options)
         .map_err(|error| JsError::new(&error.to_string()))?;
     serde_wasm_bindgen::to_value(&page).map_err(|error| JsError::new(&error.to_string()))
 }
@@ -92,10 +96,10 @@ pub fn resolve(markdown: &str) -> Result<String, JsError> {
     crate::resolve_defines(markdown).map_err(|error| JsError::new(&error.to_string()))
 }
 
-#[wasm_bindgen(js_name = resolveDefinesWithData)]
-pub fn resolve_with_data(markdown: &str, data_json: &str) -> Result<String, JsError> {
-    let data: serde_json::Value = serde_json::from_str(data_json)
-        .map_err(|error| JsError::new(&format!("Invalid MDRS data: {error}")))?;
-    crate::resolve_defines_with_data(markdown, &data)
+#[wasm_bindgen(js_name = resolveDefinesWithResponses)]
+pub fn resolve_with_responses(markdown: &str, responses_json: &str) -> Result<String, JsError> {
+    let map = responses(responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::resolve_defines_with_fetcher(markdown, &fetch)
         .map_err(|error| JsError::new(&error.to_string()))
 }

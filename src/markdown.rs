@@ -1,9 +1,6 @@
 use std::fmt::Write;
 
-use rustc_hash::FxHashMap;
-
 use pulldown_cmark::{Options, Parser, html};
-use serde_json::Value;
 
 use crate::RenderError;
 use crate::RenderOptions;
@@ -27,387 +24,62 @@ impl ResolvedOptions {
     }
 }
 
-pub(crate) fn prepare_source(markdown: &str) -> String {
-    let mut source = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
-    if let Some(after_opening) = source
-        .strip_prefix("---\n")
-        .or_else(|| source.strip_prefix("---\r\n"))
-        && let Some(end) = find_frontmatter_end(after_opening)
-    {
-        source = &after_opening[end..];
-        source = source.trim_start_matches(['\r', '\n']);
-    }
-
-    source.to_owned()
-}
-
-fn find_frontmatter_end(source: &str) -> Option<usize> {
-    let mut offset = 0;
-    for line in source.split_inclusive('\n') {
-        let trimmed = line.trim_end_matches(['\r', '\n']).trim();
-        if trimmed == "---" || trimmed == "..." {
-            return Some(offset + line.len());
-        }
-        offset += line.len();
-    }
-    None
-}
-
-pub(crate) fn resolve_defines(source: &str) -> Result<String, RenderError> {
-    let mut definitions = FxHashMap::default();
-    let mut output = Vec::new();
-    let mut in_define = false;
-    let mut fence: Option<(char, usize)> = None;
-    let mut dropping_leading_blank_lines = false;
-
-    for line in source.lines() {
-        if let Some((marker, minimum)) = fence {
-            if let Some((closing, count)) = fence_marker(line)
-                && closing == marker
-                && count >= minimum
-            {
-                fence = None;
-            }
-            output.push(line);
-            continue;
-        }
-
-        if let Some(opening) = fence_marker(line) {
-            fence = Some(opening);
-            output.push(line);
-            continue;
-        }
-
-        if !in_define && line.trim() == ":::define" {
-            in_define = true;
-            dropping_leading_blank_lines = true;
-            continue;
-        }
-
-        if in_define {
-            if line.trim() == ":::" {
-                in_define = false;
-            } else if let Some((name, expression)) = line.split_once(':') {
-                let name = name.trim();
-                let expression = expression.trim();
-                if !valid_identifier(name) {
-                    return Err(RenderError::UnsupportedDefineValue {
-                        name: name.to_owned(),
-                        expression: expression.to_owned(),
-                    });
-                }
-                definitions.insert(
-                    name.to_owned(),
-                    parse_scalar(expression).ok_or_else(|| {
-                        RenderError::UnsupportedDefineValue {
-                            name: name.to_owned(),
-                            expression: expression.to_owned(),
-                        }
-                    })?,
-                );
-            } else if !line.trim().is_empty() {
-                return Err(RenderError::UnsupportedDefineValue {
-                    name: String::new(),
-                    expression: line.trim().to_owned(),
-                });
-            }
-            continue;
-        }
-
-        if dropping_leading_blank_lines && line.trim().is_empty() {
-            continue;
-        }
-        dropping_leading_blank_lines = false;
-        output.push(line);
-    }
-
-    if in_define {
-        return Err(RenderError::UnclosedDefineBlock);
-    }
-
-    let mut rendered = String::new();
-    let mut in_fence: Option<(char, usize)> = None;
-    for line in output {
-        if let Some((marker, minimum)) = in_fence {
-            rendered.push_str(line);
-            rendered.push('\n');
-            if let Some((closing, count)) = fence_marker(line)
-                && closing == marker
-                && count >= minimum
-            {
-                in_fence = None;
-            }
-            continue;
-        }
-        if let Some(opening) = fence_marker(line) {
-            in_fence = Some(opening);
-            rendered.push_str(line);
-            rendered.push('\n');
-            continue;
-        }
-        let line = interpolate_line(line, &definitions)?;
-        crate::check_rendered_output_size(&line)?;
-        rendered.push_str(&line);
-        rendered.push('\n');
-        crate::check_rendered_output_size(&rendered)?;
-    }
-
-    if rendered.ends_with('\n') {
-        rendered.pop();
-    }
-    Ok(rendered)
-}
-
-pub(crate) fn fence_marker(line: &str) -> Option<(char, usize)> {
-    let line = line.trim_start();
-    if line.starts_with("```") || line.starts_with("~~~") {
-        let marker = line.chars().next()?;
-        let count = line
-            .chars()
-            .take_while(|character| *character == marker)
-            .count();
-        return Some((marker, count));
-    }
-    None
-}
-
-fn valid_identifier(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-'))
-        && name
-            .chars()
-            .next()
-            .is_some_and(|character| character.is_ascii_alphabetic() || character == '_')
-}
-
-fn parse_scalar(value: &str) -> Option<String> {
-    if value.starts_with('\'') && value.ends_with('\'') && value.len() >= 2 {
-        let inner = &value[1..value.len() - 1];
-        return Some(if inner.contains("''") {
-            inner.replace("''", "'")
-        } else {
-            inner.to_owned()
-        });
-    }
-    if value.starts_with('"') && value.ends_with('"') && value.len() >= 2 {
-        let inner = &value[1..value.len() - 1];
-        let mut output = String::new();
-        let mut escaped = false;
-        for character in inner.chars() {
-            if escaped {
-                output.push(match character {
-                    'n' => '\n',
-                    'r' => '\r',
-                    't' => '\t',
-                    other => other,
-                });
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else {
-                output.push(character);
-            }
-        }
-        if escaped {
-            output.push('\\');
-        }
-        return Some(output);
-    }
-    if value.is_empty() || value.starts_with('#') {
-        return Some(String::new());
-    }
-    if value.contains("${") || value.starts_with("api.v1.") {
-        return None;
-    }
-    Some(value.to_owned())
-}
-
-fn interpolate_line(
-    line: &str,
-    definitions: &FxHashMap<String, String>,
+pub(crate) fn render(
+    markdown: &str,
+    options: &ResolvedOptions,
+    resolve: &dyn Fn(&str) -> String,
 ) -> Result<String, RenderError> {
-    let bytes = line.as_bytes();
-    let mut output = String::with_capacity(line.len());
-    let mut index = 0;
-    let mut code_ticks = 0;
-
-    while index < bytes.len() {
-        if bytes[index] == b'`' {
-            let start = index;
-            while index < bytes.len() && bytes[index] == b'`' {
-                index += 1;
-            }
-            let ticks = index - start;
-            if code_ticks == 0 {
-                code_ticks = ticks;
-            } else if code_ticks == ticks {
-                code_ticks = 0;
-            }
-            output.push_str(&line[start..index]);
-            continue;
-        }
-
-        if code_ticks == 0
-            && bytes[index] == b'$'
-            && !is_escaped(bytes, index)
-            && let Some((end, name)) = interpolation_name(line, index)
-        {
-            if let Some(value) = definitions.get(name) {
-                output.push_str(value);
-                index = end;
-                continue;
-            }
-            if !definitions.is_empty() {
-                return Err(RenderError::UndefinedVariable(name.to_owned()));
-            }
-        }
-
-        let character = line[index..].chars().next().unwrap_or_default();
-        output.push(character);
-        index += character.len_utf8();
+    let source = preprocess_extensions(markdown);
+    let (text, mut math) = crate::math::extract(&source);
+    let text = resolve(&text);
+    let prefix = format!(
+        "{}{}_",
+        crate::placeholders::OPEN,
+        crate::define::INTERPOLATION
+    );
+    for source in math
+        .iter_mut()
+        .filter(|source| source.source.contains(&prefix))
+    {
+        source.source = resolve(&source.source);
     }
-    Ok(output)
-}
-
-fn is_escaped(bytes: &[u8], index: usize) -> bool {
-    let mut slashes = 0;
-    let mut position = index;
-    while position > 0 && bytes[position - 1] == b'\\' {
-        slashes += 1;
-        position -= 1;
-    }
-    slashes % 2 == 1
-}
-
-fn interpolation_name(line: &str, start: usize) -> Option<(usize, &str)> {
-    let rest = line.get(start..)?.strip_prefix("${")?;
-    let end = rest.find('}')?;
-    let name = &rest[..end];
-    if valid_identifier(name) {
-        Some((start + 2 + end + 1, name))
-    } else {
-        None
-    }
-}
-
-pub(crate) fn render(markdown: &str, options: &ResolvedOptions) -> Result<String, RenderError> {
-    let source = crate::placeholders::strip_placeholder_chars(&preprocess_extensions(markdown));
-    let (text, math) = crate::math::extract(&source);
     let html = render_markdown_fragment(&containers::parse(&text), options);
     crate::math::restore(&html, &math)
 }
 
-pub(crate) fn resolve_conditionals(
-    source: &str,
-    scope: &crate::define::Scope,
-    data: &Value,
-    inline: bool,
-) -> Result<String, RenderError> {
-    let lines: Vec<&str> = source.lines().collect();
-    let has_block = lines.iter().any(|line| {
-        let trimmed = line.trim_start();
-        trimmed.starts_with(":::if ") || trimmed == ":::else" || trimmed == ":::endif"
-    });
-    let mut output = Vec::new();
-    let mut index = 0;
-    while index < lines.len() {
-        let line = lines[index];
-        let trimmed = line.trim();
-        if trimmed.starts_with(":::if ") {
-            let mut depth = 1;
-            let mut branches: Vec<(Option<&str>, Vec<&str>)> =
-                vec![(trimmed.strip_prefix(":::if "), Vec::new())];
-            index += 1;
-            while index < lines.len() && depth > 0 {
-                let current = lines[index].trim();
-                if current.starts_with(":::if ") {
-                    depth += 1;
-                    branches
-                        .last_mut()
-                        .expect("a branch is open")
-                        .1
-                        .push(lines[index]);
-                } else if current == ":::endif" {
-                    depth -= 1;
-                    if depth == 0 {
-                        break;
-                    }
-                    branches
-                        .last_mut()
-                        .expect("a branch is open")
-                        .1
-                        .push(lines[index]);
-                } else if depth == 1 && current == ":::else" {
-                    branches.push((None, Vec::new()));
-                } else {
-                    branches
-                        .last_mut()
-                        .expect("a branch is open")
-                        .1
-                        .push(lines[index]);
-                }
-                index += 1;
-            }
-            if depth != 0 {
-                return Err(RenderError::UnsupportedDefineValue {
-                    name: "if".to_owned(),
-                    expression: "unclosed :::if block".to_owned(),
-                });
-            }
-            let selected = branches.into_iter().find(|(condition, _)| {
-                condition.is_none_or(|condition| {
-                    crate::define::eval(condition, scope, data, false)
-                        .is_ok_and(|value| crate::define::value_as_bool(&value))
-                })
-            });
-            if let Some((_, body)) = selected {
-                output.extend(body);
-            }
-            index += 1;
+pub(crate) fn frontmatter_length(source: &str) -> usize {
+    let body = source.strip_prefix('\u{feff}').unwrap_or(source);
+    let Some(header) = body.strip_prefix("---") else {
+        return 0;
+    };
+    let header = header.trim_start_matches([' ', '\t']);
+    let Some(content) = header
+        .strip_prefix("\r\n")
+        .or_else(|| header.strip_prefix('\n'))
+    else {
+        return 0;
+    };
+    let start = source.len() - content.len();
+    for (offset, _) in content.match_indices('\n') {
+        let line = &source[start + offset + 1..];
+        let Some(rest) = line
+            .strip_prefix("---")
+            .or_else(|| line.strip_prefix("..."))
+        else {
             continue;
-        }
-        if has_block && (trimmed == ":::else" || trimmed == ":::endif") {
-            index += 1;
-            continue;
-        }
-        output.push(line);
-        index += 1;
-    }
-
-    let mut rendered = output.join("\n");
-    if source.ends_with('\n') {
-        rendered.push('\n');
-    }
-    if inline && rendered.contains("${if ") {
-        rendered = resolve_inline_conditionals(&rendered, scope, data);
-    }
-    Ok(rendered)
-}
-
-fn resolve_inline_conditionals(source: &str, scope: &crate::define::Scope, data: &Value) -> String {
-    let mut output = source.to_owned();
-    while let Some(start) = output.find("${if ") {
-        let Some(condition_end) = output[start + 5..].find('}') else {
-            break;
         };
-        let condition_start = start + 5;
-        let condition = output[condition_start..condition_start + condition_end].trim();
-        let body_start = condition_start + condition_end + 1;
-        let Some(end) = output[body_start..].find("${endif}") else {
-            break;
-        };
-        let end = body_start + end;
-        let whole_end = end + "${endif}".len();
-        let body = output[body_start..end].to_owned();
-        let (yes, no) = body.split_once("${else}").unwrap_or((body.as_str(), ""));
-        let selected = crate::define::eval(condition, scope, data, false)
-            .is_ok_and(|value| crate::define::value_as_bool(&value));
-        let replacement = if selected { yes } else { no };
-        output.replace_range(start..whole_end, replacement);
+        let rest = rest.trim_start_matches([' ', '\t']);
+        if rest.is_empty() {
+            return source.len();
+        }
+        if let Some(after) = rest
+            .strip_prefix("\r\n")
+            .or_else(|| rest.strip_prefix('\n'))
+        {
+            return source.len() - after.len();
+        }
     }
-    output
+    0
 }
 
 const PARSER_OPTIONS: Options = Options::from_bits_truncate(
@@ -497,25 +169,6 @@ fn preprocess_extensions(source: &str) -> String {
             output.push("REFERENCESPLACEMENT".to_owned());
             output.push(String::new());
             output.extend(definitions.into_iter().map(str::to_owned));
-        } else if trimmed.eq_ignore_ascii_case(":::verbatim")
-            || trimmed.eq_ignore_ascii_case("::::verbatim")
-        {
-            let marker = if trimmed.starts_with("::::") {
-                "::::"
-            } else {
-                ":::"
-            };
-            let mut body = Vec::new();
-            for next in lines.by_ref() {
-                if next.trim() == marker {
-                    break;
-                }
-                body.push(next);
-            }
-            output.push(format!(
-                "<pre class=\"mdrs-verbatim\"><code>{}</code></pre>",
-                crate::sanitize::escape_html(&body.join("\n"))
-            ));
         } else {
             output.push(line.to_owned());
         }
@@ -528,152 +181,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strips_only_closed_frontmatter() {
-        assert_eq!(prepare_source("---\ntitle: T\n---\n\n# Hi"), "# Hi");
-        assert_eq!(
-            prepare_source("---\nnot closed\n# Hi"),
-            "---\nnot closed\n# Hi"
-        );
-    }
-
-    #[test]
-    fn leaves_define_like_text_in_code_fences() {
-        let source = "```md\n:::define\nx: y\n:::\n```";
-        assert_eq!(resolve_defines(source).unwrap(), source);
-    }
-
-    #[test]
-    fn resolves_static_defines_outside_code() {
-        let source = ":::define\nname: 'Ada'\n:::\n\nHello ${name}, `${name}`.";
-        assert_eq!(resolve_defines(source).unwrap(), "Hello Ada, `${name}`.");
-    }
-
-    #[test]
-    fn resolves_variables_defined_after_their_use() {
-        let source = "Hello ${name}.\n\n:::define\nname: Ada\n:::\n\nGoodbye.";
-        assert_eq!(resolve_defines(source).unwrap(), "Hello Ada.\n\nGoodbye.");
-    }
-
-    #[test]
-    fn rejects_live_data_values_without_resolvers() {
-        let source = ":::define\nname: api.v1.author.name\n:::\n\nHello ${name}.";
-        assert!(matches!(
-            resolve_defines(source),
-            Err(RenderError::UnsupportedDefineValue { .. })
-        ));
-    }
-
-    #[test]
-    fn reports_undefined_variables_when_definitions_exist() {
-        let source = ":::define\nname: Ada\n:::\n\nHello ${missing}.";
-        assert!(matches!(
-            resolve_defines(source),
-            Err(RenderError::UndefinedVariable(name)) if name == "missing"
-        ));
-    }
-
-    #[test]
-    fn preserves_escaped_and_fenced_interpolation_tokens() {
-        let source = ":::define\nname: Ada\n:::\n\n\\${name}\n\n```md\n${name}\n```";
-        assert_eq!(
-            resolve_defines(source).unwrap(),
-            "\\${name}\n\n```md\n${name}\n```"
-        );
-    }
-
-    fn scope() -> crate::define::Scope {
-        crate::define::Scope::default()
-    }
-
-    #[test]
-    fn rejects_malformed_define_blocks() {
-        assert!(resolve_defines(":::define\nbad name: 1\n:::").is_err());
-        assert!(resolve_defines(":::define\nno colon here\n:::").is_err());
-        assert!(matches!(
-            resolve_defines(":::define\nname: Ada"),
-            Err(RenderError::UnclosedDefineBlock)
-        ));
-        assert_eq!(resolve_defines("").unwrap(), "");
-        assert_eq!(resolve_defines(":::define\n\n:::\n").unwrap(), "");
-    }
-
-    #[test]
-    fn parses_quoted_and_empty_scalars() {
-        let source = ":::define\na: 'it''s'\nb: \"x\\ny\\rz\\tw\\q\\\\\"\nc: \"ab\\\"\nd:\ne: # note\nf: \"tail\\\n:::\n\n${a}|${b}|${c}|${d}|${e}|${f}";
-        assert_eq!(
-            resolve_defines(source).unwrap(),
-            "it's|x\ny\rz\twq\\|ab\\|||\"tail\\"
-        );
-    }
-
-    #[test]
-    fn keeps_unmatched_backtick_runs_and_bad_names() {
-        let source = ":::define\nname: Ada\n:::\n\n`a ``b` ${name} ${not valid}";
-        assert_eq!(resolve_defines(source).unwrap(), "`a ``b` Ada ${not valid}");
-        let source = ":::define\nname: Ada\n:::\n\n`` `x` `` ${name}";
-        assert_eq!(resolve_defines(source).unwrap(), "`` `x` `` Ada");
-        assert_eq!(
-            resolve_defines("${not valid} ${name").unwrap(),
-            "${not valid} ${name"
-        );
-    }
-
-    #[test]
-    fn resolves_block_conditionals() {
-        let data = serde_json::json!({"flag": true});
-        let source = ":::if flag\nyes\n:::else\nno\n:::endif\n";
-        assert_eq!(
-            resolve_conditionals(source, &scope(), &data, true).unwrap(),
-            "yes\n"
-        );
-        let source = ":::if !flag\nyes\n:::else\nno\n:::endif";
-        assert_eq!(
-            resolve_conditionals(source, &scope(), &data, true).unwrap(),
-            "no"
-        );
-        let source = ":::if !flag\nyes\n:::endif\nafter";
-        assert_eq!(
-            resolve_conditionals(source, &scope(), &data, true).unwrap(),
-            "\nafter".trim_start_matches('\n')
-        );
-        let source =
-            ":::if flag\nouter\n:::if !flag\ninner\n:::else\nelse-inner\n:::endif\n:::endif";
-        assert_eq!(
-            resolve_conditionals(source, &scope(), &data, true).unwrap(),
-            "outer\n:::if !flag\ninner\n:::else\nelse-inner\n:::endif"
-        );
-        assert!(resolve_conditionals(":::if flag\nopen", &scope(), &data, true).is_err());
-        assert_eq!(
-            resolve_conditionals(
-                ":::if flag\nyes\n:::endif\n:::else\n:::endif\nz",
-                &scope(),
-                &data,
-                true
-            )
-            .unwrap(),
-            "yes\nz"
-        );
-    }
-
-    #[test]
-    fn resolves_inline_conditionals() {
-        let data = serde_json::json!({"flag": true});
-        assert_eq!(
-            resolve_conditionals("a ${if flag}b${else}c${endif} d", &scope(), &data, true).unwrap(),
-            "a b d"
-        );
-        assert_eq!(
-            resolve_conditionals("a ${if !flag}b${endif} d", &scope(), &data, true).unwrap(),
-            "a  d"
-        );
-        assert_eq!(
-            resolve_conditionals("a ${if flag", &scope(), &data, true).unwrap(),
-            "a ${if flag"
-        );
-        assert_eq!(
-            resolve_conditionals("a ${if flag}b", &scope(), &data, true).unwrap(),
-            "a ${if flag}b"
-        );
+    fn measures_frontmatter_like_typescript() {
+        assert_eq!(frontmatter_length("---\na: 1\n---\nBody"), 13);
+        assert_eq!(frontmatter_length("\u{feff}--- \r\na\r\n...\r\nB"), 17);
+        assert_eq!(frontmatter_length("---\na\n---"), 9);
+        assert_eq!(frontmatter_length("---\n---\n"), 0);
+        assert_eq!(frontmatter_length("---\n\n---x\n--- \n"), 15);
+        assert_eq!(frontmatter_length("---x\n---"), 0);
+        assert_eq!(frontmatter_length("# Hi"), 0);
     }
 
     #[test]
@@ -683,12 +198,10 @@ mod tests {
 
     #[test]
     fn preprocesses_extension_blocks() {
-        let source =
-            ":::references\n[1]: x\n:::\n::::verbatim\n:::\n::::\n:::verbatim\n**raw**\n:::\ntail";
+        let source = ":::references\n[1]: x\n:::\ntail";
         let output = preprocess_extensions(source);
         assert!(output.contains("REFERENCESPLACEMENT"));
-        assert!(output.contains("<pre class=\"mdrs-verbatim\"><code>:::</code></pre>"));
-        assert!(output.contains("**raw**"));
+        assert!(output.ends_with("[1]: x\ntail"));
     }
 
     #[test]

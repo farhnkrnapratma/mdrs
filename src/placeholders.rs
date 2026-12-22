@@ -17,6 +17,10 @@ impl Store {
         Some((&text[..close], number.parse().ok()?))
     }
 
+    pub(crate) fn entries(&self) -> &[(String, String)] {
+        &self.0
+    }
+
     pub(crate) fn restore(&self, text: &str) -> String {
         let mut output = String::with_capacity(text.len());
         let mut rest = text;

@@ -3,11 +3,11 @@ import init from "./wasm/mdrs.js";
 export { FILE_EXTENSION, isMdrsPath } from "./path.js";
 export {
   prepareMarkdownPage,
-  prepareMarkdownPageWithData,
+  prepareMarkdownPageWithResponses,
   renderMarkdown,
-  renderMarkdownWithData,
+  renderMarkdownWithResponses,
   resolveDefines,
-  resolveDefinesWithData,
+  resolveDefinesWithResponses,
 } from "./wasm/mdrs.js";
 
 let ready;
