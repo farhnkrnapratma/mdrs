@@ -64,5 +64,11 @@ napi-build = { version = "2", optional = true }
 lto = "fat"
 codegen-units = 1
 
-[lints.clippy]
+[workspace]
+members = [".", "language-server"]
+
+[workspace.lints.clippy]
 format_push_string = "warn"
+
+[lints]
+workspace = true

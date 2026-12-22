@@ -195,4 +195,22 @@ fn covers_cases_outside_the_corpus() {
         url_problem("https://:secret@example.com").as_deref(),
         Some("get() URLs cannot carry a username or password.")
     );
+    // Frontmatter fences may carry trailing blanks; other text after `---` is no fence.
+    assert!(
+        analyze("--- \t\ntitle: a\n...  \nBody")
+            .frontmatter
+            .is_some()
+    );
+    assert!(analyze("----\ntitle: a\n---\nBody").frontmatter.is_none());
+    // Escaped quotes inside strings, in `:::define` and in interpolations.
+    let analysis = analyze(":::define\nx: 'a\\'b'\n:::\n${'c\\'d' + x}");
+    assert_eq!(analysis.diagnostics, Vec::new());
+    assert_eq!(
+        analysis.define.expect("define").entries[0].value_text,
+        "'a\\'b'"
+    );
+    assert_eq!(path_problem(".[\"a\\\"b\"]"), None);
+    for path in [".[\"a\\", ".[\"a\"", ".[\"a\"x", ".[\"abc"] {
+        assert!(path_problem(path).is_some(), "{path}");
+    }
 }

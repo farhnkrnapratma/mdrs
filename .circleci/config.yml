@@ -98,7 +98,7 @@ jobs:
       - restore-cargo:
           scope: lint
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - setup-deny
       - run: cargo deny check
       - save-cargo:
@@ -134,7 +134,7 @@ jobs:
             rustup component add llvm-tools-preview
             curl -fsSL https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.1/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz \
               | tar -xz -C "$HOME/.cargo/bin"
-      - run: cargo llvm-cov --locked --features language --lcov --output-path target/lcov.info --fail-under-lines 99.999 --fail-under-functions 99.999
+      - run: cargo llvm-cov --locked --workspace --lcov --output-path target/lcov.info --fail-under-lines 99.999 --fail-under-functions 99.999
       - run:
           name: Upload coverage to Codecov
           command: |
