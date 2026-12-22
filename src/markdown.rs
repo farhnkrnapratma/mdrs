@@ -415,8 +415,7 @@ const PARSER_OPTIONS: Options = Options::from_bits_truncate(
         | Options::ENABLE_STRIKETHROUGH.bits()
         | Options::ENABLE_TASKLISTS.bits()
         | Options::ENABLE_SMART_PUNCTUATION.bits()
-        | Options::ENABLE_MATH.bits()
-        | Options::ENABLE_GFM.bits(),
+        | Options::ENABLE_MATH.bits(),
 );
 
 pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions) -> String {

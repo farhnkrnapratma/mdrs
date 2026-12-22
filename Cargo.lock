@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "mdrs"
-version = "1.0.0-alpha5"
+version = "1.0.0-alpha6"
 dependencies = [
  "ammonia",
  "katex-rs",

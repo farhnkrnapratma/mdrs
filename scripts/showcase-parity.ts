@@ -7,7 +7,7 @@ import {
   type ApiRegistry,
 } from "../../idstead/packages/mdrs/core/src/define";
 
-const fixture = process.argv[2] ?? "../idstead/docs/008-mdrs/SHOWCASE.md";
+const fixture = process.argv[2] ?? "../idstead/docs/08-mdrs/SHOWCASE.md";
 const source = await Bun.file(fixture).text();
 const author = jsToDefineValue({
   profile: { name: "Ann Example", siteUrl: "https://example.com" },

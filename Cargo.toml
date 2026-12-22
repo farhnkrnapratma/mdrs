@@ -1,6 +1,6 @@
 [package]
 name = "mdrs"
-version = "1.0.0-alpha5"
+version = "1.0.0-alpha6"
 authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
 edition = "2024"
 description = "Renderer for MDRS (Markdown Rich Syntax), a superset of Markdown with callouts, tabs, math, diagrams and variables"
@@ -8,7 +8,7 @@ readme = "README.md"
 documentation = "https://docs.rs/mdrs"
 repository = "https://github.com/farhnkrnapratma/mdrs"
 license = "MIT OR Apache-2.0"
-keywords = ["markdown", "commonmark", "gfm", "parser", "directives"]
+keywords = ["markdown", "commonmark", "parser", "directives"]
 categories = ["parser-implementations", "text-processing"]
 include = [
   "/build.rs",
