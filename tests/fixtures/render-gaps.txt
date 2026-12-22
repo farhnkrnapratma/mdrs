@@ -1,7 +1,0 @@
-02-extensions/02-directives#1
-02-extensions/03-callouts#2
-02-extensions/03-callouts#3
-02-extensions/05-tabs-and-snippets#1
-02-extensions/12-references#1
-README#2
-SHOWCASE

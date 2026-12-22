@@ -13,6 +13,8 @@ categories = ["parser-implementations", "text-processing"]
 include = [
   "/build.rs",
   "/src/**/*.rs",
+  "/src/icons/*.txt",
+  "/LICENSES/*.txt",
   "/README.md",
   "/LICENSE-MIT",
   "/LICENSE-APACHE",

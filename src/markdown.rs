@@ -28,10 +28,9 @@ pub(crate) fn render(
     markdown: &str,
     options: &ResolvedOptions,
     resolve: &dyn Fn(&str) -> String,
-) -> Result<String, RenderError> {
-    let source = preprocess_extensions(markdown);
-    let (text, mut math) = crate::math::extract(&source);
-    let text = resolve(&text);
+) -> Result<(String, Option<String>), RenderError> {
+    let (text, mut math) = crate::math::extract(markdown);
+    let (text, marker) = crate::references::extract(&resolve(&text))?;
     let prefix = format!(
         "{}{}_",
         crate::placeholders::OPEN,
@@ -44,7 +43,7 @@ pub(crate) fn render(
         source.source = resolve(&source.source);
     }
     let html = render_markdown_fragment(&containers::parse(&text), options);
-    crate::math::restore(&html, &math)
+    Ok((crate::math::restore(&html, &math)?, marker))
 }
 
 pub(crate) fn frontmatter_length(source: &str) -> usize {
@@ -103,35 +102,11 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
     output
 }
 
-pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
-    if !html.contains("<h2>References</h2>")
-        && !html.contains("<details")
-        && !html.contains("<div class=\"mdrs-steps\"")
-        && !html.contains("<p>REFERENCESPLACEMENT</p>")
-    {
-        return Ok(html.to_owned());
-    }
-    let output = html.to_owned();
-    let output = crate::details::parse_details_blocks(&output);
-    let output = crate::steps::parse_steps(&output);
-    let output = output.replace(
-        "<h2>References</h2>",
-        "<h2><span class=\"mdrs-references\">References</span></h2>",
-    );
-    Ok(output.replace(
-        "<p>REFERENCESPLACEMENT</p>",
-        "<section class=\"mdrs-references\"><h2>References</h2></section>",
-    ))
-}
-
-pub(crate) fn mark_references(html: &str) -> String {
-    if !html.contains("<h2>References</h2>") {
+pub(crate) fn restore_extensions(html: &str) -> String {
+    if !html.contains("<details") && !html.contains("<div class=\"mdrs-steps\"") {
         return html.to_owned();
     }
-    html.replace(
-        "<h2>References</h2>",
-        "<h2><span class=\"mdrs-references\">References</span></h2>",
-    )
+    crate::steps::parse_steps(&crate::details::parse_details_blocks(html))
 }
 
 pub(crate) fn encode_uri_component(value: &str) -> String {
@@ -152,30 +127,6 @@ pub(crate) fn encode_uri_component(value: &str) -> String {
     output
 }
 
-fn preprocess_extensions(source: &str) -> String {
-    let mut output = Vec::new();
-    let mut lines = source.lines().peekable();
-    while let Some(line) = lines.next() {
-        let trimmed = line.trim();
-        if trimmed.eq_ignore_ascii_case(":::references") {
-            let mut definitions = Vec::new();
-            for next in lines.by_ref() {
-                if next.trim() == ":::" {
-                    break;
-                }
-                definitions.push(next);
-            }
-            output.push(String::new());
-            output.push("REFERENCESPLACEMENT".to_owned());
-            output.push(String::new());
-            output.extend(definitions.into_iter().map(str::to_owned));
-        } else {
-            output.push(line.to_owned());
-        }
-    }
-    output.join("\n")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,20 +144,6 @@ mod tests {
 
     #[test]
     fn leaves_plain_html_alone() {
-        assert_eq!(restore_extensions("<p>plain</p>").unwrap(), "<p>plain</p>");
-    }
-
-    #[test]
-    fn preprocesses_extension_blocks() {
-        let source = ":::references\n[1]: x\n:::\ntail";
-        let output = preprocess_extensions(source);
-        assert!(output.contains("REFERENCESPLACEMENT"));
-        assert!(output.ends_with("[1]: x\ntail"));
-    }
-
-    #[test]
-    fn marks_references_headings() {
-        assert_eq!(mark_references("<p>x</p>"), "<p>x</p>");
-        assert!(mark_references("<h2>References</h2>").contains("mdrs-references"));
+        assert_eq!(restore_extensions("<p>plain</p>"), "<p>plain</p>");
     }
 }

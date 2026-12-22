@@ -14,6 +14,7 @@ mod footnotes;
 mod markdown;
 mod math;
 mod placeholders;
+mod references;
 mod sanitize;
 mod steps;
 mod verbatim;
@@ -22,6 +23,7 @@ mod verbatim;
 mod bindings;
 
 mod headings;
+mod icons;
 mod inline;
 #[cfg(test)]
 mod oracle_tests;
@@ -79,16 +81,23 @@ pub struct PreparedMarkdownPage {
 /// An error returned while processing an MDRS document.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenderError {
-    DocumentTooLarge { actual: usize, maximum: usize },
+    DocumentTooLarge {
+        actual: usize,
+        maximum: usize,
+    },
+    /// The document breaks a structural rule, such as two `:::references` blocks.
+    InvalidDocument(String),
 }
 
 impl std::fmt::Display for RenderError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self::DocumentTooLarge { actual, maximum } = self;
-        write!(
-            formatter,
-            "Markdown document is too large ({actual} > {maximum})."
-        )
+        match self {
+            Self::DocumentTooLarge { actual, maximum } => write!(
+                formatter,
+                "Markdown document is too large ({actual} > {maximum})."
+            ),
+            Self::InvalidDocument(message) => formatter.write_str(message),
+        }
     }
 }
 
@@ -150,12 +159,13 @@ fn html(
     };
     let resolve =
         |text: &str| define::resolve_interpolation(text, &tokens, &definitions.scope, &fetcher);
-    let html = markdown::render(&text, &markdown::ResolvedOptions::new(options), &resolve)?;
+    let (html, marker) =
+        markdown::render(&text, &markdown::ResolvedOptions::new(options), &resolve)?;
     check_rendered_output_size(&html)?;
-    let html = markdown::restore_extensions(&html)?;
+    let html = references::place(&markdown::restore_extensions(&html), marker.as_deref());
     let html = verbatim::restore(&html, &blocks);
     check_rendered_output_size(&html)?;
-    Ok(markdown::mark_references(&sanitize::sanitize_html(&html)))
+    Ok(sanitize::sanitize_html(&html))
 }
 
 /// Renders a page, assigning MDRS-prefixed heading IDs and resolving local hash links.
@@ -632,6 +642,17 @@ ${literal}
             ["https://api.example/author"]
         );
         assert!(get_urls(&"x".repeat(MAX_DOCUMENT_LENGTH + 1), &NoFetcher).is_err());
+    }
+
+    #[test]
+    fn rejects_broken_references_blocks() {
+        let result = render_markdown(":::references\n[^a]: A\n:::\n:::references\n:::");
+        assert_eq!(
+            result,
+            Err(RenderError::InvalidDocument(
+                "Use only one references block per document.".to_owned()
+            ))
+        );
     }
 
     #[test]

@@ -268,7 +268,7 @@ fn note_title(kind: &str) -> &'static str {
     }
 }
 
-fn render_tabs(frame: &Frame) -> String {
+fn render_tabs(frame: &Frame, icons: &[String]) -> String {
     let name = &frame.name;
     if frame.tabs.is_empty() {
         return directive_error(&format!(":::{name} requires at least one ::tab"));
@@ -291,7 +291,7 @@ fn render_tabs(frame: &Frame) -> String {
     for (index, tab) in frame.tabs.iter().enumerate() {
         let selected = index == 0;
         let label = escape_attr(attr(&tab.attrs, "label").unwrap_or_default());
-        let icon = attr(&tab.attrs, "icon").map_or(String::new(), icon_markup);
+        let icon = icon_markup(attr(&tab.attrs, "icon"), icons);
         let _ = write!(
             buttons,
             "<button type=\"button\" role=\"tab\" class=\"mdrs-tab{}\" data-mdrs-tab-label=\"{label}\" aria-selected=\"{selected}\">{icon}{label}</button>",
@@ -325,7 +325,7 @@ fn render_tabs(frame: &Frame) -> String {
     )
 }
 
-fn render_container(frame: &Frame) -> String {
+fn render_container(frame: &Frame, icons: &[String]) -> String {
     let content = trim_block(&frame.lines);
     let name = frame.name.as_str();
     if is_note(name) {
@@ -344,7 +344,7 @@ fn render_container(frame: &Frame) -> String {
             else {
                 return directive_error(":::callout requires title=\"...\"");
             };
-            let icon = frame.attr("icon").map_or(String::new(), icon_markup);
+            let icon = icon_markup(frame.attr("icon"), icons);
             format!(
                 "<div class=\"mdrs-callout\">\n  <div class=\"mdrs-callout-title\">\n    {icon}<span>{}</span>\n  </div>\n  <div class=\"mdrs-callout-content\">\n\n{content}\n\n</div>\n</div>",
                 escape_attr(title)
@@ -364,7 +364,7 @@ fn render_container(frame: &Frame) -> String {
             )
         }
         "steps" => format!("<div class=\"mdrs-steps\">\n\n{content}\n\n</div>"),
-        _ => render_tabs(frame),
+        _ => render_tabs(frame, icons),
     }
 }
 
@@ -458,6 +458,7 @@ fn render_embed(attrs: &Attrs) -> String {
 
 struct Parser {
     stack: Vec<Frame>,
+    icons: Vec<String>,
 }
 
 impl Parser {
@@ -468,7 +469,11 @@ impl Parser {
     fn close_frame(&mut self) {
         let frame = self.stack.pop().expect("frame");
         let mut lines = vec![String::new()];
-        lines.extend(render_container(&frame).split('\n').map(str::to_owned));
+        lines.extend(
+            render_container(&frame, &self.icons)
+                .split('\n')
+                .map(str::to_owned),
+        );
         lines.push(String::new());
         let lines = apply_frame_prefix(lines, &frame);
         self.top().target().extend(lines);
@@ -516,6 +521,7 @@ pub(crate) fn parse(markdown: &str) -> String {
     let attr_source = |value: &str| parse_attrs(&Store::strip_tokens(&store.restore(value)));
     let mut parser = Parser {
         stack: vec![Frame::new(String::new(), Vec::new(), String::new(), 0, 0)],
+        icons: crate::icons::declared(markdown),
     };
     for raw in text.split('\n') {
         let line = parser.resolve_line(raw);
@@ -596,16 +602,10 @@ fn note_icon(kind: &str) -> &'static str {
     }
 }
 
-fn icon_markup(name: &str) -> String {
-    let name = name.trim().to_ascii_lowercase();
-    if name.is_empty()
-        || !name
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '-')
-    {
-        return String::new();
-    }
-    format!("<span class=\"mdrs-icon mdrs-icon-{name}\" aria-hidden=\"true\"></span>")
+fn icon_markup(value: Option<&str>, icons: &[String]) -> String {
+    value
+        .filter(|value| icons.iter().any(|icon| icon == value))
+        .map_or(String::new(), crate::icons::markup)
 }
 
 #[cfg(test)]
