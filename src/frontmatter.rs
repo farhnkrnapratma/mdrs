@@ -165,12 +165,32 @@ fn at(message: &str, mark: Marker) -> String {
     format!("{message} ({}:{})", mark.line(), mark.col() + 1)
 }
 
+/// `^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?$`, without the `regex`
+/// crate, which the small language module leaves out.
+fn is_core_float(text: &str) -> bool {
+    let digits = |text: &str| text.bytes().take_while(u8::is_ascii_digit).count();
+    let rest = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let whole = digits(rest);
+    let rest = &rest[whole..];
+    let (fraction, rest) = match rest.strip_prefix('.') {
+        Some(after) => (Some(digits(after)), &after[digits(after)..]),
+        None => (None, rest),
+    };
+    let mantissa = match fraction {
+        Some(fraction) => fraction > 0 || whole > 0,
+        None => whole > 0,
+    };
+    let exponent = match rest.strip_prefix(['e', 'E']) {
+        Some(after) => {
+            let after = after.strip_prefix(['-', '+']).unwrap_or(after);
+            !after.is_empty() && digits(after) == after.len()
+        }
+        None => rest.is_empty(),
+    };
+    mantissa && exponent
+}
+
 fn core_number(text: &str) -> Option<f64> {
-    static FLOAT: OnceLock<Regex> = OnceLock::new();
-    let float = FLOAT.get_or_init(|| {
-        Regex::new(r"^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?$")
-            .expect("float pattern")
-    });
     if let Some(hex) = text.strip_prefix("0x") {
         return (!hex.is_empty() && hex.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| {
             hex.bytes().fold(0.0, |sum, byte| {
@@ -196,7 +216,7 @@ fn core_number(text: &str) -> Option<f64> {
     if let Some(value) = special {
         return Some(if negative { -value } else { value });
     }
-    if !float.is_match(text) {
+    if !is_core_float(text) {
         return None;
     }
     text.trim_start_matches('+').parse().ok()
@@ -357,6 +377,15 @@ impl MarkedEventReceiver for Builder {
             Event::Nothing | Event::StreamStart | Event::StreamEnd | Event::DocumentEnd => {}
         }
     }
+}
+
+/// Why YAML fails to load, as `message (line:column)`; `None` when it loads or is blank.
+#[cfg(feature = "language")]
+pub(crate) fn yaml_error(yaml: &str) -> Option<String> {
+    if yaml.trim_matches(crate::define::is_js_space).is_empty() {
+        return None;
+    }
+    parse(yaml).err()
 }
 
 fn parse(yaml: &str) -> Result<Value, String> {

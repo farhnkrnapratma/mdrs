@@ -58,7 +58,7 @@ const RESERVED: [&str; 57] = [
     "Infinity",
 ];
 
-pub(super) fn is_valid_identifier(name: &str) -> bool {
+pub(crate) fn is_valid_identifier(name: &str) -> bool {
     let mut chars = name.chars();
     chars
         .next()

@@ -26,6 +26,13 @@ pub(crate) use interpolation::{
     INTERPOLATION, protect as protect_interpolation, resolve as resolve_interpolation,
 };
 pub(crate) use values::js_number;
+#[cfg(feature = "language")]
+pub(crate) use {
+    ast::{Expr, Part},
+    identifiers::is_valid_identifier,
+    lexer::{Kind, Token, tokenize},
+    parser::Parser,
+};
 
 /// A problem found while checking a document's `:::define` block, conditionals or
 /// interpolations, as `validate_define_for_save` reports it.

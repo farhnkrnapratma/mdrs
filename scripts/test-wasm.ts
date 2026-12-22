@@ -141,4 +141,69 @@ for (const href of ["https://x.test/a", "javascript:alert(1)", "/rel", "mailto:a
   checks += 1;
 }
 assert.equal(sanitize.decodeHtmlEntities(null), "");
+
+// The language module must reproduce the TypeScript language server's recorded results
+// (`tests/fixtures/language.json`, the oracle of `src/language/tests.rs`).
+const language = await import("../dist/language.js");
+await language.load(readFileSync(join(root, "wasm/mdrs_language_bg.wasm")));
+const oracle = JSON.parse(
+  readFileSync(join(root, "tests/fixtures/language.json"), "utf8"),
+);
+assert.deepEqual(language.DIRECTIVES, oracle.directives);
+assert.equal(language.directiveSpec("NOTE")?.name, "note");
+for (const [url, problem] of oracle.urls)
+  assert.equal(language.getUrlProblem(url) ?? null, problem);
+for (const [path, problem] of oracle.paths)
+  assert.equal(language.getPathProblem(path) ?? null, problem);
+// yaml-rust2 words YAML errors differently from js-yaml; only their presence is compared.
+const yamlWording = (analysis: { diagnostics: { message: string; range: unknown }[] }) => {
+  for (const diagnostic of analysis.diagnostics)
+    if (diagnostic.message.startsWith("Invalid frontmatter YAML: ")) {
+      diagnostic.message = "Invalid frontmatter YAML";
+      diagnostic.range = null;
+    }
+  return analysis;
+};
+const isWord = (char: string | undefined) => char !== undefined && /[\w-]/.test(char);
+const uri = "file:///doc.mdrs";
+for (const document of oracle.documents) {
+  const analysis = language.analyze(document.text);
+  assert.deepEqual(yamlWording(structuredClone(analysis)), yamlWording(document.analysis));
+  assert.deepEqual(language.documentSymbols(analysis), document.symbols);
+  assert.deepEqual(language.foldingRanges(analysis), document.folding);
+  checks += 3;
+  let index = 0;
+  analysis.lines.forEach((text: string, line: number) => {
+    for (let character = 0; character <= text.length; character++) {
+      const before = text[character - 1];
+      const at = text[character];
+      const edge = character === 0 || character === text.length || isWord(before) !== isWord(at);
+      const second = isWord(before) && !isWord(text[character - 2]) && isWord(at);
+      if (!edge && !second) continue;
+      const expected = document.at[index++] ?? {};
+      const position = { line, character };
+      const value = (name: string) => {
+        const id = expected[name];
+        return id === undefined ? undefined : oracle.values[id];
+      };
+      const items = language.complete(analysis, position);
+      const completion = value("complete");
+      assert.equal(items.length, completion?.items.length ?? 0);
+      items.forEach((item: { textEdit: { range: unknown; newText: string } }, n: number) => {
+        assert.deepEqual(item.textEdit.range, completion.range);
+        assert.deepEqual(
+          { ...item, textEdit: { newText: item.textEdit.newText } },
+          oracle.values[completion.items[n]],
+        );
+      });
+      assert.deepEqual(language.hover(analysis, position) ?? undefined, value("hover"));
+      assert.deepEqual(language.definition(analysis, uri, position) ?? undefined, value("definition"));
+      const references = language.references(analysis, uri, position, true);
+      assert.deepEqual(references.length ? references : undefined, value("references"));
+      const highlights = language.documentHighlights(analysis, position);
+      assert.deepEqual(highlights.length ? highlights : undefined, value("highlights"));
+      checks += 5;
+    }
+  });
+}
 console.log(`wasm matches the native addon on ${checks} checks`);

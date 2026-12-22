@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(crate) enum Kind {
     Number,
     Str,
     Boolean,
@@ -34,7 +34,7 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    pub(super) fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Number => "NUMBER",
             Self::Str => "STRING",
@@ -72,27 +72,27 @@ impl Kind {
 }
 
 #[derive(Debug, PartialEq)]
-pub(super) enum RawPart {
+pub(crate) enum RawPart {
     Text(String),
     Variable(String),
     Expression(String),
 }
 
 #[derive(Debug)]
-pub(super) struct Token {
-    pub(super) kind: Kind,
-    pub(super) value: String,
-    pub(super) pos: usize,
-    pub(super) parts: Vec<RawPart>,
+pub(crate) struct Token {
+    pub(crate) kind: Kind,
+    pub(crate) value: String,
+    pub(crate) pos: usize,
+    pub(crate) parts: Vec<RawPart>,
 }
 
-pub(super) struct Source {
+pub(crate) struct Source {
     chars: Vec<char>,
     offsets: Vec<usize>,
 }
 
 impl Source {
-    pub(super) fn new(text: &str) -> Self {
+    pub(crate) fn new(text: &str) -> Self {
         let chars: Vec<char> = text.chars().collect();
         let mut offsets = Vec::with_capacity(chars.len() + 1);
         let mut offset = 0;
@@ -104,15 +104,15 @@ impl Source {
         Self { chars, offsets }
     }
 
-    pub(super) fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.chars.len()
     }
 
-    pub(super) fn at(&self, index: usize) -> Option<char> {
+    pub(crate) fn at(&self, index: usize) -> Option<char> {
         self.chars.get(index).copied()
     }
 
-    pub(super) fn slice(&self, start: usize, end: usize) -> String {
+    pub(crate) fn slice(&self, start: usize, end: usize) -> String {
         self.chars[start..end].iter().collect()
     }
 
@@ -129,7 +129,7 @@ impl Source {
         index
     }
 
-    pub(super) fn expression_end(&self, open: usize, limit: usize) -> Option<usize> {
+    pub(crate) fn expression_end(&self, open: usize, limit: usize) -> Option<usize> {
         let mut depth = 0isize;
         let mut index = open;
         let end = self.len().min(limit);
@@ -291,7 +291,7 @@ fn operator(first: char, second: Option<char>) -> Option<(Kind, usize)> {
     Some((one, 1))
 }
 
-pub(super) fn tokenize(text: &str) -> Result<Vec<Token>, String> {
+pub(crate) fn tokenize(text: &str) -> Result<Vec<Token>, String> {
     let source = Source::new(text);
     let mut tokens = Vec::new();
     let mut index = 0;

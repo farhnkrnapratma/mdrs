@@ -52,6 +52,10 @@ napi = ["dep:napi", "dep:napi-derive", "dep:napi-build"]
 # `wasm-sanitize` builds the small browser module with only the sanitizer exports.
 wasm-sanitize = ["dep:wasm-bindgen"]
 wasm = ["wasm-sanitize", "dep:serde", "dep:serde-wasm-bindgen"]
+# `language` adds the editor analysis behind `mdrs-language-server` and `@mdrs/core/language`.
+language = ["dep:serde"]
+# `wasm-language` builds the small browser module with only the language exports.
+wasm-language = ["language", "dep:wasm-bindgen"]
 
 [build-dependencies]
 napi-build = { version = "2", optional = true }

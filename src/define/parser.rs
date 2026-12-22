@@ -1,7 +1,7 @@
 use super::ast::{Expr, Part, Segment};
 use super::lexer::{Kind, RawPart, Token, tokenize};
 
-pub(super) struct Parser {
+pub(crate) struct Parser {
     tokens: Vec<Token>,
     pos: usize,
 }
@@ -19,7 +19,7 @@ fn number(text: &str) -> f64 {
 }
 
 impl Parser {
-    pub(super) fn new(source: &str) -> Result<Self, String> {
+    pub(crate) fn new(source: &str) -> Result<Self, String> {
         Ok(Self {
             tokens: tokenize(source)?,
             pos: 0,
@@ -78,7 +78,7 @@ impl Parser {
         }
     }
 
-    pub(super) fn define_block(&mut self) -> Result<Vec<(String, Expr)>, String> {
+    pub(crate) fn define_block(&mut self) -> Result<Vec<(String, Expr)>, String> {
         self.skip_separators();
         let mut assignments = Vec::new();
         while !self.check(Kind::Eof) {
@@ -90,7 +90,7 @@ impl Parser {
         Ok(assignments)
     }
 
-    pub(super) fn complete(source: &str) -> Result<Expr, String> {
+    pub(crate) fn complete(source: &str) -> Result<Expr, String> {
         let mut parser = Self::new(source)?;
         let expr = parser.expression()?;
         if !parser.check(Kind::Eof) {

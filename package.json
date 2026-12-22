@@ -29,8 +29,17 @@
       "types": "./dist/sanitize.d.ts",
       "default": "./dist/sanitize.js"
     },
+    "./language": {
+      "types": "./dist/language.d.ts",
+      "default": "./dist/language.js"
+    },
+    "./highlight": {
+      "types": "./dist/highlight.d.ts",
+      "default": "./dist/highlight.js"
+    },
     "./wasm": "./wasm/mdrs_bg.wasm",
     "./sanitize/wasm": "./wasm/mdrs_sanitize_bg.wasm",
+    "./language/wasm": "./wasm/mdrs_language_bg.wasm",
     "./package.json": "./package.json"
   },
   "files": [
@@ -45,6 +54,10 @@
     "wasm/mdrs_sanitize.d.ts",
     "wasm/mdrs_sanitize_bg.wasm",
     "wasm/mdrs_sanitize_bg.wasm.d.ts",
+    "wasm/mdrs_language.js",
+    "wasm/mdrs_language.d.ts",
+    "wasm/mdrs_language_bg.wasm",
+    "wasm/mdrs_language_bg.wasm.d.ts",
     "wasm/package.json",
     "README.md",
     "LICENSE-MIT",
@@ -92,12 +105,21 @@
   "publishConfig": {
     "access": "public"
   },
+  "peerDependencies": {
+    "highlight.js": "^11.12.0"
+  },
+  "peerDependenciesMeta": {
+    "highlight.js": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@napi-rs/cli": "^3.12.0",
     "bootstrap-icons": "1.13.2",
     "fallow": "^3.59.1",
+    "highlight.js": "^11.13.0",
     "lucide-static": "1.90.0",
     "typescript": "7.1.2"
   }
