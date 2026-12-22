@@ -26,3 +26,7 @@ GEMINI.md
 .kiro/
 .github/copilot-instructions.md
 dist/
+
+# Written by cli/scripts/package.ts and the cli prepack script at release time
+cli/npm/
+cli/LICENSE-*
