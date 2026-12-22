@@ -47,6 +47,14 @@ impl<'a> DocumentFetcher<'a> {
         }
     }
 
+    pub(crate) fn urls(&self) -> Vec<String> {
+        self.requests
+            .borrow()
+            .iter()
+            .map(|(url, _)| url.clone())
+            .collect()
+    }
+
     pub(super) fn get(&self, value: &str) -> Response {
         let url = check_get_url(value)?;
         if let Some((_, response)) = self.requests.borrow().iter().find(|(seen, _)| *seen == url) {
@@ -175,6 +183,8 @@ mod tests {
             assert!(fetcher.get(&format!("https://a.example/{index}")).is_ok());
         }
         assert_eq!(calls.get(), MAX_GET_URLS);
+        assert_eq!(fetcher.urls().len(), MAX_GET_URLS);
+        assert_eq!(fetcher.urls()[0], "https://a.example/bad");
         assert_eq!(
             fetcher.get("https://a.example/more"),
             Err("A document can call get() with at most 10 different URLs".to_owned())

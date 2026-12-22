@@ -196,24 +196,39 @@ pub fn resolve_defines_with_fetcher(
     fetcher: &dyn Fetcher,
 ) -> Result<String, RenderError> {
     check_document_size(markdown)?;
+    let resolved = resolve(markdown, &define::DocumentFetcher::new(fetcher));
+    check_rendered_output_size(&resolved)?;
+    Ok(resolved)
+}
+
+/// Lists the `get()` URLs a document reaches, in order, asking `fetcher` for each.
+///
+/// Which URLs a document reads can depend on earlier responses, so a caller that
+/// fetches asynchronously runs this until it reports no new URL, then renders with
+/// the collected responses.
+pub fn get_urls(markdown: &str, fetcher: &dyn Fetcher) -> Result<Vec<String>, RenderError> {
+    check_document_size(markdown)?;
     let fetcher = define::DocumentFetcher::new(fetcher);
+    resolve(markdown, &fetcher);
+    Ok(fetcher.urls())
+}
+
+fn resolve(markdown: &str, fetcher: &define::DocumentFetcher<'_>) -> String {
     let (source, start) = document_body(markdown);
-    let mut definitions = define::definitions(&source[start..], &fetcher);
+    let mut definitions = define::definitions(&source[start..], fetcher);
     if definitions.found {
         definitions.body = skip_blank_lines(&definitions.body).to_owned();
     }
     let mut blocks = placeholders::Store::default();
     let text = verbatim::protect(&definitions.body, &mut blocks);
     let mut text =
-        define::resolve_conditionals(&text, &definitions.scope, &fetcher, definitions.interpolate);
+        define::resolve_conditionals(&text, &definitions.scope, fetcher, definitions.interpolate);
     if definitions.interpolate {
         let mut tokens = placeholders::Store::default();
         let protected = define::protect_interpolation(&text, &mut tokens);
-        text = define::resolve_interpolation(&protected, &tokens, &definitions.scope, &fetcher);
+        text = define::resolve_interpolation(&protected, &tokens, &definitions.scope, fetcher);
     }
-    let resolved = format!("{}{}", &source[..start], blocks.restore(&text));
-    check_rendered_output_size(&resolved)?;
-    Ok(resolved)
+    format!("{}{}", &source[..start], blocks.restore(&text))
 }
 
 fn skip_blank_lines(text: &str) -> &str {
@@ -603,6 +618,20 @@ ${literal}
         assert!(html.contains("katex"), "{html}");
         assert!(!html.contains("INTERPOLATION"), "{html}");
         assert!(html.contains("<pre>&lt;b&gt;</pre>"), "{html}");
+    }
+
+    #[test]
+    fn lists_get_urls_including_dependent_ones() {
+        let source = ":::define\nname: get('https://api.example/author', '.profile.name')\n:::\n:::if name == 'Ada'\n${get('https://api.example/' + 'none', '.a')}\n:::endif\n${get('http://local', '.a')}";
+        assert_eq!(
+            get_urls(source, &data).unwrap(),
+            ["https://api.example/author", "https://api.example/none"]
+        );
+        assert_eq!(
+            get_urls(source, &NoFetcher).unwrap(),
+            ["https://api.example/author"]
+        );
+        assert!(get_urls(&"x".repeat(MAX_DOCUMENT_LENGTH + 1), &NoFetcher).is_err());
     }
 
     #[test]

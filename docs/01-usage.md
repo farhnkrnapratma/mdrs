@@ -16,7 +16,7 @@ The npm package ships prebuilt native addons as optional dependencies, so nothin
 import {
   prepareMarkdownPage,
   renderMarkdown,
-  renderMarkdownWithResponses,
+  renderMarkdownWithFetcher,
 } from "@mdrs/core";
 
 const html = renderMarkdown("# Hello\n\nA **rich** document.");
@@ -27,21 +27,23 @@ const page = prepareMarkdownPage(source, {
 page.html; // the rendered HTML
 page.headings; // [{ id, text, level }] for a table of contents
 
-renderMarkdownWithResponses(
+await renderMarkdownWithFetcher(
   ":::define\nname: get('https://example.com/author.json', '.name')\n:::\n\nHello ${name}!",
-  JSON.stringify({ "https://example.com/author.json": { name: "Ada" } }),
+  async (url) => (await fetch(url)).json(),
 );
 ```
 
-| Function                                                                                         | Returns                                                                      |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `renderMarkdown(source, options?)`                                                               | HTML                                                                         |
-| `prepareMarkdownPage(source, options?)`                                                          | `{ html, headings }`                                                         |
-| `resolveDefines(source)`                                                                         | The source with `:::define` variables substituted                            |
-| `renderMarkdownWithResponses`, `prepareMarkdownPageWithResponses`, `resolveDefinesWithResponses` | The same, with a JSON object mapping each `get()` URL to the JSON it returns |
-| `isMdrsPath(path)`, `FILE_EXTENSION`                                                             | Whether a path ends in `.mdrs`, and the extension itself                     |
+| Function                                                                                         | Returns                                                                                                       |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `renderMarkdown(source, options?)`                                                               | HTML                                                                                                          |
+| `prepareMarkdownPage(source, options?)`                                                          | `{ html, headings }`                                                                                          |
+| `resolveDefines(source)`                                                                         | The source with `:::define` variables, conditionals and `${…}` expressions resolved                           |
+| `renderMarkdownWithFetcher`, `prepareMarkdownPageWithFetcher`, `resolveDefinesWithFetcher`       | A promise of the same, reading each `get()` URL through an async `(url) => json` fetcher                      |
+| `renderMarkdownWithResponses`, `prepareMarkdownPageWithResponses`, `resolveDefinesWithResponses` | The same, synchronously, from a JSON object mapping each `get()` URL to `{ "data": … }` or `{ "error": "…" }` |
+| `getUrls(source, responsesJson)`                                                                 | The `get()` URLs the document reaches with those responses                                                    |
+| `isMdrsPath(path)`, `FILE_EXTENSION`                                                             | Whether a path ends in `.mdrs`, and the extension itself                                                      |
 
-`internalOrigins` lists origins whose links open in the same tab; other links get `target="_blank"`. `diagrams` is `"pelers"` (the default) to draw Mermaid diagrams to inline SVG, or `"placeholder"` to leave them for a browser-side renderer. An invalid expression, such as a variable a `:::define` block does not declare, renders as a `[define error]` marker whose `title` names the problem; a definition that fails is skipped. `get()` calls fail unless you pass responses (or, from Rust, a `Fetcher`): URLs must use https and point to a public host, and a document can read at most 10 URLs.
+`internalOrigins` lists origins whose links open in the same tab; other links get `target="_blank"`. `diagrams` is `"pelers"` (the default) to draw Mermaid diagrams to inline SVG, or `"placeholder"` to leave them for a browser-side renderer. An invalid expression, such as a variable a `:::define` block does not declare, renders as a `[define error]` marker whose `title` names the problem; a definition that fails is skipped. `get()` calls fail unless you pass a fetcher or responses (from Rust, a `Fetcher`). URLs must use https and point to a public host, and a document can read at most 10 URLs. The fetcher functions find the URLs by evaluating the document, fetch the new ones in parallel, and evaluate again until no new URL appears, so URLs built from variables or behind conditionals are found too; each URL is fetched once per call.
 
 ## Browsers
 

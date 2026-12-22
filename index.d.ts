@@ -26,6 +26,41 @@ export declare function renderMarkdown(
   options?: RenderOptions,
 ): string;
 
+/** Returns the JSON for a `get()` URL, or rejects with a message shown in the document. */
+export type JsonFetcher = (url: string) => Promise<unknown>;
+
+/**
+ * Maps each `get()` URL (as an absolute `href`) to `{ data }` or `{ error }`,
+ * serialized as JSON. A URL without an entry fails with an error marker.
+ */
+export type Responses = Record<string, { data?: unknown; error?: string }>;
+
+/** Lists the `get()` URLs a document reaches with the given responses, in order. */
+export declare function getUrls(
+  markdown: string,
+  responsesJson: string,
+): string[];
+
+/** Renders Markdown, fetching each `get()` URL the document reaches with `fetcher`. */
+export declare function renderMarkdownWithFetcher(
+  markdown: string,
+  fetcher: JsonFetcher,
+  options?: RenderOptions,
+): Promise<string>;
+
+/** Prepares a page, fetching each `get()` URL the document reaches with `fetcher`. */
+export declare function prepareMarkdownPageWithFetcher(
+  markdown: string,
+  fetcher: JsonFetcher,
+  options?: RenderOptions,
+): Promise<PreparedMarkdownPage>;
+
+/** Resolves definitions, fetching each `get()` URL the document reaches with `fetcher`. */
+export declare function resolveDefinesWithFetcher(
+  markdown: string,
+  fetcher: JsonFetcher,
+): Promise<string>;
+
 export declare function renderMarkdownWithResponses(
   markdown: string,
   responsesJson: string,

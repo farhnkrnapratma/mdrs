@@ -29,7 +29,11 @@ const optionSets = [
   { diagrams: "placeholder" },
   { diagrams: "pelers", internalOrigins: [] },
 ];
-const data = JSON.stringify({ "https://data.example/site.json": { name: "Ada", items: [1, 2] } });
+const site = { name: "Ada", items: [1, 2] };
+const data = JSON.stringify({
+  "https://data.example/site.json": { data: site },
+  "https://data.example/other.json": { error: "HTTP 404" },
+});
 
 let checks = 0;
 const same = (call) => {
@@ -52,6 +56,7 @@ const same = (call) => {
 for (const source of documents) {
   same((api) => api.resolveDefines(source));
   same((api) => api.resolveDefinesWithResponses(source, data));
+  same((api) => api.getUrls(source, data));
   for (const options of optionSets) {
     same((api) => api.renderMarkdown(source, options));
     same((api) => api.renderMarkdownWithResponses(source, data, options));
@@ -62,6 +67,21 @@ for (const source of documents) {
 same((api) => api.renderMarkdown("x", { diagrams: "svg" }));
 same((api) => api.renderMarkdownWithResponses("x", "{not json"));
 same((api) => api.renderMarkdown("Hello ${missing}"));
+const fetcher = async (url) => {
+  if (url.endsWith("/site.json")) return site;
+  throw new Error(`HTTP 404 for ${url}`);
+};
+const dependent =
+  ":::define\nname: get('https://data.example/site.json', '.name')\n:::\n:::if name == 'Ada'\n${get('https://data.example/' + name + '.json', '.x')}\n:::endif\nHi ${name}.";
+for (const api of [native, wasm]) {
+  const html = await api.renderMarkdownWithFetcher(dependent, fetcher);
+  assert.match(html, /Hi Ada\./);
+  assert.match(html, /HTTP 404 for https:\/\/data\.example\/Ada\.json/);
+  const page = await api.prepareMarkdownPageWithFetcher(dependent, fetcher);
+  assert.match(page.html, /Hi Ada\./);
+  assert.match(await api.resolveDefinesWithFetcher(dependent, fetcher), /Hi Ada\./);
+  checks += 3;
+}
 for (const path of ["a/b.mdrs", "C.MDRS", ".mdrs", "a.md"]) same((api) => api.isMdrsPath(path));
 assert.equal(wasm.FILE_EXTENSION, native.FILE_EXTENSION);
 

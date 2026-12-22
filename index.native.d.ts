@@ -25,6 +25,8 @@ export interface BindingRenderOptions {
   diagrams?: 'pelers' | 'placeholder'
 }
 
+export declare function getUrls(markdown: string, responsesJson: string): Array<string>
+
 export declare function isMdrsPath(path: string): boolean
 
 export declare function prepareMarkdownPage(markdown: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage

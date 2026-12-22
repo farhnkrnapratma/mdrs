@@ -1,7 +1,14 @@
-import init from "./wasm/mdrs.js";
+import init, * as wasm from "./wasm/mdrs.js";
+import { withFetcher } from "./fetcher.js";
 
 export { FILE_EXTENSION, isMdrsPath } from "./path.js";
+export const {
+  prepareMarkdownPageWithFetcher,
+  renderMarkdownWithFetcher,
+  resolveDefinesWithFetcher,
+} = withFetcher(wasm);
 export {
+  getUrls,
   prepareMarkdownPage,
   prepareMarkdownPageWithResponses,
   renderMarkdown,
@@ -13,7 +20,9 @@ export {
 let ready;
 
 export function load(input) {
-  ready ??= init(input === undefined ? undefined : { module_or_path: input }).then(
+  ready ??= init(
+    input === undefined ? undefined : { module_or_path: input },
+  ).then(
     () => undefined,
     (error) => {
       ready = undefined;

@@ -31,6 +31,7 @@ check(
 );
 
 for (const name of [
+  "getUrls",
   "isMdrsPath",
   "renderMarkdown",
   "renderMarkdownWithResponses",

@@ -1029,6 +1029,7 @@ if (
 }
 
 const {
+  getUrls,
   isMdrsPath,
   prepareMarkdownPage,
   prepareMarkdownPageWithResponses,
@@ -1037,6 +1038,7 @@ const {
   resolveDefines,
   resolveDefinesWithResponses,
 } = nativeBinding;
+export { getUrls };
 export { isMdrsPath };
 export { prepareMarkdownPage };
 export { prepareMarkdownPageWithResponses };

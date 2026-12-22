@@ -87,6 +87,14 @@ pub fn render_with_responses(
         .map_err(|error| Error::from_reason(error.to_string()))
 }
 
+#[napi(js_name = "getUrls")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn urls(markdown: String, responses_json: String) -> Result<Vec<String>> {
+    let map = responses(&responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::get_urls(&markdown, &fetch).map_err(|error| Error::from_reason(error.to_string()))
+}
+
 #[napi(js_name = "isMdrsPath")]
 #[cfg_attr(test, allow(dead_code))]
 pub fn is_path(path: String) -> bool {
@@ -154,12 +162,18 @@ mod tests {
         assert_eq!(page.headings.len(), 1);
         assert_eq!(page.headings[0].text, "Hello");
 
-        let data = r#"{"https://data.example/author.json":{"name":"Ada"}}"#;
+        let data = r#"{"https://data.example/author.json":{"data":{"name":"Ada"}}}"#;
         let source = ":::define\ngreeting: get('https://data.example/author.json', '.name')\n:::\n\n${greeting}";
         let html =
             render_with_responses(source.to_owned(), data.to_owned(), None).expect("data render");
         assert!(html.contains("Ada"));
         assert!(render_with_responses(source.to_owned(), "[]".to_owned(), None).is_err());
+
+        assert_eq!(
+            urls(source.to_owned(), "{}".to_owned()).expect("urls"),
+            ["https://data.example/author.json"]
+        );
+        assert!(urls(source.to_owned(), "[]".to_owned()).is_err());
 
         let page = prepare_page_with_responses(source.to_owned(), data.to_owned(), None)
             .expect("data page preparation");

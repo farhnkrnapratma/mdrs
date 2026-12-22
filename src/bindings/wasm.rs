@@ -54,6 +54,13 @@ pub fn render_with_responses(
         .map_err(|error| JsError::new(&error.to_string()))
 }
 
+#[wasm_bindgen(js_name = getUrls)]
+pub fn urls(markdown: &str, responses_json: &str) -> Result<Vec<String>, JsError> {
+    let map = responses(responses_json)?;
+    let fetch = |url: &str| super::answer(&map, url);
+    crate::get_urls(markdown, &fetch).map_err(|error| JsError::new(&error.to_string()))
+}
+
 #[wasm_bindgen(js_name = isMdrsPath)]
 pub fn is_path(path: &str) -> bool {
     crate::is_mdrs_path(std::path::Path::new(path))
