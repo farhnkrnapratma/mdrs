@@ -86,6 +86,17 @@ renderMarkdown("# Hello");
 
 The module file itself is exported as `@mdrs/core/wasm`, for runtimes such as Cloudflare Workers that need to import it as a module.
 
+Pages that only clean HTML, and render no Markdown, can load the much smaller sanitizer module instead (about 28 KB gzipped, against about 1.8 MB for the full one). It exports `sanitizeHtml`, `sanitizeUrl` and `decodeHtmlEntities`, which behave exactly as in the full module:
+
+```ts
+import { load, sanitizeHtml } from "@mdrs/core/sanitize";
+
+await load();
+sanitizeHtml(html);
+```
+
+Its module file is exported as `@mdrs/core/sanitize/wasm`. Each module is self-contained, so a page that loads both downloads their shared code twice.
+
 ## Rust
 
 ```rust

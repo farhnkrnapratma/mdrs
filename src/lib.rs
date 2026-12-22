@@ -25,6 +25,8 @@ mod verbatim;
 
 #[cfg(any(feature = "napi", feature = "wasm"))]
 mod bindings;
+#[cfg(feature = "wasm-sanitize")]
+mod sanitize_bindings;
 
 #[cfg(test)]
 mod api_oracle_tests;

@@ -8,6 +8,8 @@ const native = await import("../dist/index.js");
 const wasm = await import("../dist/lazy.js");
 
 await wasm.load(readFileSync(join(root, "wasm/mdrs_bg.wasm")));
+const sanitize = await import("../dist/sanitize.js");
+await sanitize.load(readFileSync(join(root, "wasm/mdrs_sanitize_bg.wasm")));
 
 const documents = [
   "",
@@ -125,4 +127,18 @@ assert.equal(wasm.FILE_EXTENSION, native.FILE_EXTENSION);
 
 assert.match(native.renderMarkdown(documents[6]), /<svg[^>]*class="pelers pelers-flowchart"/);
 
+// The small sanitizer module must agree with the full one on every rendered document.
+for (const markdown of documents) {
+  const html = native.renderMarkdownUnsafe(markdown);
+  for (const input of [html, markdown]) {
+    assert.equal(sanitize.sanitizeHtml(input), native.sanitizeHtml(input));
+    assert.equal(sanitize.decodeHtmlEntities(input), native.decodeHtmlEntities(input));
+    checks += 2;
+  }
+}
+for (const href of ["https://x.test/a", "javascript:alert(1)", "/rel", "mailto:a@b.test"]) {
+  assert.equal(sanitize.sanitizeUrl(href), native.sanitizeUrl(href));
+  checks += 1;
+}
+assert.equal(sanitize.decodeHtmlEntities(null), "");
 console.log(`wasm matches the native addon on ${checks} checks`);
