@@ -7,8 +7,12 @@ use std::path::Path;
 mod blocks;
 mod containers;
 mod define;
-pub use define::{Fetcher, NoFetcher};
+pub use define::{DefineIssue, Fetcher, NoFetcher};
 mod details;
+mod frontmatter;
+mod plain_text;
+pub use frontmatter::{Frontmatter, ImportedPost, extract_frontmatter, import_post_document};
+pub use plain_text::{decode_html_entities, markdown_to_plain_text};
 mod diagrams;
 mod footnotes;
 mod markdown;
@@ -22,6 +26,8 @@ mod verbatim;
 #[cfg(any(feature = "napi", feature = "wasm"))]
 mod bindings;
 
+#[cfg(test)]
+mod api_oracle_tests;
 mod headings;
 mod icons;
 mod inline;
@@ -66,6 +72,9 @@ pub enum Diagrams {
 #[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub struct HeadingItem {
     pub id: String,
+    /// The heading's content with entities decoded. It keeps `code`, `kbd`, `em`, `strong`,
+    /// `sub` and `sup` tags, and decoding can turn escaped text back into markup, so it is not
+    /// safe HTML: escape it, or pass it through [`sanitize_html`], before inserting it as HTML.
     pub text: String,
     pub level: u8,
 }
@@ -134,11 +143,21 @@ pub fn render_markdown_with_fetcher(
 
 fn document_body(markdown: &str) -> (String, usize) {
     let source = placeholders::strip_placeholder_chars(markdown);
-    let start = markdown::frontmatter_length(&source);
+    let start = source.len() - extract_frontmatter(&source).body.len();
     (source, start)
 }
 
 fn html(
+    markdown: &str,
+    fetcher: &dyn Fetcher,
+    options: &RenderOptions,
+) -> Result<String, RenderError> {
+    Ok(sanitize::sanitize_html(&unsafe_html(
+        markdown, fetcher, options,
+    )?))
+}
+
+fn unsafe_html(
     markdown: &str,
     fetcher: &dyn Fetcher,
     options: &RenderOptions,
@@ -165,7 +184,7 @@ fn html(
     let html = references::place(&markdown::restore_extensions(&html), marker.as_deref());
     let html = verbatim::restore(&html, &blocks);
     check_rendered_output_size(&html)?;
-    Ok(sanitize::sanitize_html(&html))
+    Ok(html)
 }
 
 /// Renders a page, assigning MDRS-prefixed heading IDs and resolving local hash links.
@@ -256,6 +275,162 @@ fn skip_blank_lines(text: &str) -> &str {
         rest = &rest[at + 1..];
     }
     rest
+}
+
+/// The version of the rendered output. It changes whenever the same document renders to
+/// different HTML, so stored renders made by an older version can be rebuilt.
+pub const RENDER_VERSION: u32 = 9;
+
+/// Renders a document without the final sanitizing pass. Only use the result after
+/// passing it through [`sanitize_html`] or when the input is fully trusted.
+///
+/// # Errors
+///
+/// Returns [`RenderError`] when the document or its output is too large, or breaks a
+/// structural rule.
+pub fn render_markdown_unsafe(
+    markdown: &str,
+    fetcher: &dyn Fetcher,
+    options: &RenderOptions,
+) -> Result<String, RenderError> {
+    finish(unsafe_html(markdown, fetcher, options)?, options)
+}
+
+/// Cleans HTML down to the MDRS allowlist of tags, attributes, classes and URLs.
+#[must_use]
+pub fn sanitize_html(html: &str) -> String {
+    sanitize::sanitize_html(html)
+}
+
+/// Returns the trimmed URL when it is safe to link to, or `None` for a script or other
+/// unsafe scheme.
+#[must_use]
+pub fn sanitize_url(href: &str) -> Option<&str> {
+    sanitize::sanitize_url(href)
+}
+
+/// Adds an `id` to every heading that has none, as `mdrs-` plus a slug of its text.
+#[must_use]
+pub fn inject_heading_ids(html: &str) -> String {
+    headings::inject_heading_ids(html)
+}
+
+/// Lists the visible `h2`–`h6` headings that have an `id`, for a table of contents.
+#[must_use]
+pub fn extract_headings(html: &str) -> Vec<HeadingItem> {
+    headings::extract_headings(html)
+}
+
+/// Points `#name` links at `#mdrs-name` when only the prefixed heading id exists.
+#[must_use]
+pub fn prefix_hash_links(html: &str) -> String {
+    headings::prefix_hash_links(html)
+}
+
+/// Checks a `get()` URL: https, no credentials and a public host.
+///
+/// # Errors
+///
+/// Returns the reason the URL is refused, worded like the TypeScript engine.
+pub fn check_get_url(value: &str) -> Result<String, String> {
+    define::check_get_url(value)
+}
+
+/// The leading `:::define` block of a document body.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DefineBlock {
+    /// The entries between `:::define` and `:::`, or `None` when there is no block.
+    pub raw: Option<String>,
+    /// The document after the block.
+    pub body: String,
+    /// Placement problems: an empty block or a second block.
+    pub errors: Vec<DefineIssue>,
+}
+
+/// Splits the leading `:::define` block from a document body (after any frontmatter).
+#[must_use]
+pub fn extract_define_block(markdown: &str) -> DefineBlock {
+    let (raw, body) = define::extract_define_block(markdown);
+    let errors = define::placement_errors(raw.as_deref(), &body);
+    DefineBlock { raw, body, errors }
+}
+
+fn calls_get(text: &str) -> bool {
+    static GET_CALL: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    GET_CALL
+        .get_or_init(|| {
+            regex::Regex::new(r"(?:^|[^A-Za-z0-9_$.])get[\s\x{FEFF}]*\(").expect("get() pattern")
+        })
+        .is_match(text)
+}
+
+/// Whether the document reads live data with `get()`, so its stored render goes stale.
+#[must_use]
+pub fn uses_live_data(markdown: &str) -> bool {
+    let source = placeholders::strip_placeholder_chars(markdown);
+    let (raw, rest) = define::extract_define_block(extract_frontmatter(&source).body);
+    if define::condition_sources(&rest)
+        .iter()
+        .any(|source| calls_get(source))
+    {
+        return true;
+    }
+    if !define::has_define_entries(raw.as_deref()) {
+        return false;
+    }
+    calls_get(raw.as_deref().unwrap_or_default()) || calls_get(&rest)
+}
+
+/// Checks a document before it is saved: frontmatter, the `:::define` block, every
+/// conditional branch, every interpolation and the references block. An empty list
+/// means the document is valid.
+#[must_use]
+pub fn validate_define_for_save(markdown: &str, fetcher: &dyn Fetcher) -> Vec<DefineIssue> {
+    validate(markdown, &define::DocumentFetcher::new(fetcher))
+}
+
+/// Lists the `get()` URLs that [`validate_define_for_save`] reaches with the given fetcher,
+/// in order. Validation checks every branch, so this can list more than [`get_urls`].
+#[must_use]
+pub fn get_validation_urls(markdown: &str, fetcher: &dyn Fetcher) -> Vec<String> {
+    let fetcher = define::DocumentFetcher::new(fetcher);
+    validate(markdown, &fetcher);
+    fetcher.urls()
+}
+
+fn validate(markdown: &str, fetcher: &define::DocumentFetcher<'_>) -> Vec<DefineIssue> {
+    if check_document_size(markdown).is_err() {
+        return vec![DefineIssue::new(
+            "Markdown document is too large to render.".to_owned(),
+            None,
+        )];
+    }
+    let frontmatter = extract_frontmatter(markdown);
+    let mut errors: Vec<DefineIssue> = frontmatter
+        .error
+        .map(|message| DefineIssue::new(message, None))
+        .into_iter()
+        .collect();
+    let (raw, body) = define::extract_define_block(frontmatter.body);
+    errors.extend(define::placement_errors(raw.as_deref(), &body));
+    let (scope, define_errors) = match raw.as_deref().filter(|raw| !raw.is_empty()) {
+        Some(raw) => define::evaluate_define_block(raw, fetcher),
+        None => Default::default(),
+    };
+    errors.extend(define_errors);
+    let interpolate = define::has_define_entries(raw.as_deref());
+    let (branches, conditional_errors) =
+        define::check_conditionals(&body, &scope, fetcher, interpolate, true);
+    let issue = |message| DefineIssue::new(message, None);
+    errors.extend(conditional_errors.into_iter().map(issue));
+    if interpolate && !branches.is_empty() {
+        let found = define::check_interpolations(&branches, &scope, fetcher);
+        errors.extend(found.into_iter().map(issue));
+    }
+    if let Err(RenderError::InvalidDocument(message)) = references::extract(&body) {
+        errors.push(issue(message));
+    }
+    errors
 }
 
 fn check_document_size(markdown: &str) -> Result<(), RenderError> {
@@ -666,5 +841,34 @@ ${literal}
         assert!(page.html.contains("id=\"mdrs-data-page\""));
         assert!(page.html.contains("href=\"#mdrs-data-page\""));
         assert_eq!(page.headings[0].text, "Data page");
+    }
+
+    #[test]
+    fn exposes_the_page_and_validation_helpers() {
+        let html = inject_heading_ids("<h2>A b</h2><a href=\"#a-b\">x</a>");
+        assert!(html.contains("id=\"mdrs-a-b\""));
+        assert!(prefix_hash_links(&html).contains("href=\"#mdrs-a-b\""));
+        assert_eq!(extract_headings(&html)[0].text, "A b");
+        let block = extract_define_block(":::define\n:::\nBody");
+        assert_eq!(
+            (
+                block.raw.as_deref(),
+                block.body.as_str(),
+                block.errors.len()
+            ),
+            (Some(""), "Body", 1)
+        );
+        let branch =
+            ":::define\na: 1\n:::\n:::if false\n${get('https://x.example/', '.a')}\n:::endif";
+        assert_eq!(
+            get_validation_urls(branch, &NoFetcher),
+            ["https://x.example/"]
+        );
+        let large = "a".repeat(MAX_DOCUMENT_LENGTH + 1);
+        assert!(get_validation_urls(&large, &NoFetcher).is_empty());
+        assert_eq!(
+            validate_define_for_save(&large, &NoFetcher)[0].message,
+            "Markdown document is too large to render."
+        );
     }
 }

@@ -43,6 +43,21 @@ impl TokenSink for Canonical {
             Token::TagToken(tag) => {
                 let name = tag.name.to_string();
                 let keeps_space = matches!(name.as_str(), "pre" | "textarea");
+                let void = matches!(
+                    name.as_str(),
+                    "area"
+                        | "br"
+                        | "col"
+                        | "embed"
+                        | "hr"
+                        | "img"
+                        | "input"
+                        | "link"
+                        | "meta"
+                        | "source"
+                        | "track"
+                        | "wbr"
+                );
                 match tag.kind {
                     TagKind::StartTag => {
                         let mut attrs: Vec<String> = tag
@@ -54,12 +69,13 @@ impl TokenSink for Canonical {
                             .collect();
                         attrs.sort();
                         out.push(format!("<{name}{}>", attrs.concat()));
-                        if tag.self_closing {
+                        if tag.self_closing && !void {
                             out.push(format!("</{name}>"));
                         } else if keeps_space {
                             *self.preformatted.borrow_mut() += 1;
                         }
                     }
+                    TagKind::EndTag if void => {}
                     TagKind::EndTag => {
                         if keeps_space {
                             let mut depth = self.preformatted.borrow_mut();
@@ -77,7 +93,7 @@ impl TokenSink for Canonical {
     }
 }
 
-fn canonical(html: &str) -> String {
+pub(crate) fn canonical(html: &str) -> String {
     let sink = Canonical {
         out: RefCell::new(Vec::new()),
         text: RefCell::new(String::new()),
@@ -125,15 +141,8 @@ fn first_difference(name: &str, expected: &str, actual: &str) -> String {
     )
 }
 
-#[test]
-fn renders_like_the_typescript_engine() {
-    let fixture: serde_json::Value =
-        serde_json::from_str(include_str!("../tests/fixtures/render.json")).expect("fixture");
+fn compare(fixture: &serde_json::Value, gaps: &BTreeSet<&str>) -> (Vec<String>, Vec<String>) {
     let text = |value: &serde_json::Value| value.as_str().expect("string").to_owned();
-    let gaps: BTreeSet<&str> = include_str!("../tests/fixtures/render-gaps.txt")
-        .lines()
-        .filter(|line| !line.is_empty())
-        .collect();
     let options = RenderOptions {
         internal_origins: fixture["options"]["internalOrigins"]
             .as_array()
@@ -146,24 +155,33 @@ fn renders_like_the_typescript_engine() {
     let mut regressions = Vec::new();
     let mut fixed = Vec::new();
     for case in fixture["cases"].as_array().expect("cases") {
-        let (name, source, html) = (
-            text(&case["name"]),
-            text(&case["source"]),
-            text(&case["html"]),
-        );
+        let (name, source) = (text(&case["name"]), text(&case["source"]));
+        let expected = case["html"]
+            .as_str()
+            .map_or_else(|| "error".to_owned(), canonical);
         let rust = render_markdown_with_options(&source, &options)
-            .map(|html| canonical(&html))
-            .unwrap_or_else(|error| format!("error: {error}"));
+            .map_or_else(|_| "error".to_owned(), |html| canonical(&html));
         if std::env::var("MDRS_ORACLE_CASE").is_ok_and(|wanted| wanted == name) {
-            println!("{source}\n--- ts\n{}\n--- rs\n{rust}", canonical(&html));
+            println!("{source}\n--- ts\n{expected}\n--- rs\n{rust}");
         }
-        let same = rust == canonical(&html);
-        match (same, gaps.contains(name.as_str())) {
-            (false, false) => regressions.push(first_difference(&name, &canonical(&html), &rust)),
+        match (rust == expected, gaps.contains(name.as_str())) {
+            (false, false) => regressions.push(first_difference(&name, &expected, &rust)),
             (true, true) => fixed.push(name),
             _ => {}
         }
     }
+    (regressions, fixed)
+}
+
+#[test]
+fn renders_like_the_typescript_engine() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../tests/fixtures/render.json")).expect("fixture");
+    let gaps: BTreeSet<&str> = include_str!("../tests/fixtures/render-gaps.txt")
+        .lines()
+        .filter(|line| !line.is_empty())
+        .collect();
+    let (regressions, fixed) = compare(&fixture, &gaps);
     assert!(
         regressions.is_empty(),
         "differs from the TypeScript engine:\n{}",
@@ -172,5 +190,20 @@ fn renders_like_the_typescript_engine() {
     assert!(
         fixed.is_empty(),
         "now matches, remove from render-gaps.txt: {fixed:?}"
+    );
+}
+
+#[test]
+#[ignore = "needs a corpus from scripts/gen-corpus.ts in MDRS_CORPUS"]
+fn renders_a_corpus_like_the_typescript_engine() {
+    let path = std::env::var("MDRS_CORPUS").expect("MDRS_CORPUS");
+    let fixture: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("corpus")).expect("json");
+    let (regressions, _) = compare(&fixture, &BTreeSet::new());
+    assert!(
+        regressions.is_empty(),
+        "{} documents differ from the TypeScript engine:\n{}",
+        regressions.len(),
+        regressions.join("\n")
     );
 }

@@ -13,31 +13,25 @@
     "url": "https://github.com/farhnkrnapratma/mdrs/issues"
   },
   "type": "module",
-  "main": "./index.js",
-  "types": "./index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./index.d.ts",
-      "browser": "./browser.js",
-      "default": "./index.js"
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
+      "default": "./dist/index.js"
     },
     "./lazy": {
-      "types": "./lazy.d.ts",
-      "default": "./lazy.js"
+      "types": "./dist/lazy.d.ts",
+      "default": "./dist/lazy.js"
     },
     "./wasm": "./wasm/mdrs_bg.wasm",
     "./package.json": "./package.json"
   },
   "files": [
-    "index.js",
+    "dist",
     "index.native.js",
-    "index.d.ts",
     "index.native.d.ts",
-    "path.js",
-    "fetcher.js",
-    "browser.js",
-    "lazy.js",
-    "lazy.d.ts",
     "wasm/mdrs.js",
     "wasm/mdrs.d.ts",
     "wasm/mdrs_bg.wasm",
@@ -60,12 +54,13 @@
     "prepare": "bash .githooks/install.sh",
     "build": "napi build --platform --features napi --esm --js index.native.js --dts index.native.d.ts",
     "build:release": "napi build --platform --release --features napi --esm --js index.native.js --dts index.native.d.ts",
-    "build:wasm": "node scripts/build-wasm.mjs",
-    "test:bindings": "bun scripts/test-bindings.mjs",
+    "build:wasm": "node scripts/build-wasm.ts",
+    "test:bindings": "bun scripts/test-bindings.ts",
     "test:native": "bun run build:release && bun run test:bindings",
-    "test:wasm": "node scripts/test-wasm.mjs",
+    "test:wasm": "tsc && node scripts/test-wasm.ts",
     "gen:fixtures": "bun scripts/gen-fixtures.ts",
-    "gen:icons": "bun scripts/gen-icons.ts"
+    "gen:icons": "bun scripts/gen-icons.ts",
+    "build:ts": "tsc"
   },
   "napi": {
     "binaryName": "mdrs",
@@ -94,6 +89,7 @@
     "@napi-rs/cli": "^3.12.0",
     "bootstrap-icons": "1.13.2",
     "fallow": "^3.59.1",
-    "lucide-static": "1.90.0"
+    "lucide-static": "1.90.0",
+    "typescript": "7.1.2"
   }
 }

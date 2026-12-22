@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use pulldown_cmark::{Options, Parser, html};
+use pulldown_cmark::{Event, Options, Parser, html};
 
 use crate::RenderError;
 use crate::RenderOptions;
@@ -46,41 +46,6 @@ pub(crate) fn render(
     Ok((crate::math::restore(&html, &math)?, marker))
 }
 
-pub(crate) fn frontmatter_length(source: &str) -> usize {
-    let body = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let Some(header) = body.strip_prefix("---") else {
-        return 0;
-    };
-    let header = header.trim_start_matches([' ', '\t']);
-    let Some(content) = header
-        .strip_prefix("\r\n")
-        .or_else(|| header.strip_prefix('\n'))
-    else {
-        return 0;
-    };
-    let start = source.len() - content.len();
-    for (offset, _) in content.match_indices('\n') {
-        let line = &source[start + offset + 1..];
-        let Some(rest) = line
-            .strip_prefix("---")
-            .or_else(|| line.strip_prefix("..."))
-        else {
-            continue;
-        };
-        let rest = rest.trim_start_matches([' ', '\t']);
-        if rest.is_empty() {
-            return source.len();
-        }
-        if let Some(after) = rest
-            .strip_prefix("\r\n")
-            .or_else(|| rest.strip_prefix('\n'))
-        {
-            return source.len() - after.len();
-        }
-    }
-    0
-}
-
 const PARSER_OPTIONS: Options = Options::from_bits_truncate(
     Options::ENABLE_TABLES.bits()
         | Options::ENABLE_FOOTNOTES.bits()
@@ -97,9 +62,20 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
             pulldown_cmark::TextMergeStream::new(parser),
             options,
         )))
-        .into_iter(),
+        .into_iter()
+        .map(escape_like_marked),
     );
     output
+}
+
+fn escape_like_marked(event: Event<'_>) -> Event<'_> {
+    match event {
+        Event::Text(text) => Event::InlineHtml(crate::sanitize::escape_html(&text).into()),
+        Event::Code(code) => Event::InlineHtml(
+            format!("<code>{}</code>", crate::sanitize::escape_html(&code)).into(),
+        ),
+        other => other,
+    }
 }
 
 pub(crate) fn restore_extensions(html: &str) -> String {
@@ -130,17 +106,6 @@ pub(crate) fn encode_uri_component(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn measures_frontmatter_like_typescript() {
-        assert_eq!(frontmatter_length("---\na: 1\n---\nBody"), 13);
-        assert_eq!(frontmatter_length("\u{feff}--- \r\na\r\n...\r\nB"), 17);
-        assert_eq!(frontmatter_length("---\na\n---"), 9);
-        assert_eq!(frontmatter_length("---\n---\n"), 0);
-        assert_eq!(frontmatter_length("---\n\n---x\n--- \n"), 15);
-        assert_eq!(frontmatter_length("---x\n---"), 0);
-        assert_eq!(frontmatter_length("# Hi"), 0);
-    }
 
     #[test]
     fn leaves_plain_html_alone() {

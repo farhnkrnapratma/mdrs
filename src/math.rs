@@ -224,12 +224,35 @@ pub(crate) fn extract(markdown: &str) -> (String, Vec<MathSource>) {
     (code.restore(&replaced), sources)
 }
 
+fn katex_js_message(message: &str) -> String {
+    static MODE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    MODE.get_or_init(|| {
+        regex::Regex::new(r"Can't use function (\S+) in (Math|Text) mode").expect("mode pattern")
+    })
+    .replace(message, |found: &regex::Captures| {
+        format!(
+            "Can't use function '{}' in {} mode",
+            &found[1],
+            found[2].to_ascii_lowercase()
+        )
+    })
+    .into_owned()
+}
+
 fn render_source(context: &KatexContext, source: &MathSource) -> String {
-    let settings = Settings::builder().display_mode(source.display).build();
-    let html = katex::render_to_string(context, &source.source, &settings).unwrap_or_else(|error| {
+    let lenient = Settings::builder()
+        .display_mode(source.display)
+        .throw_on_error(false)
+        .build();
+    let strict = Settings::builder().display_mode(source.display).build();
+    let html = katex::render_to_string(context, &source.source, &lenient)
+        .ok()
+        .filter(|html| !html.starts_with("<span class=\"katex-error\""))
+        .map_or_else(|| katex::render_to_string(context, &source.source, &strict), Ok)
+        .unwrap_or_else(|error| {
         format!(
             "<span class=\"katex-error\" title=\"ParseError: {}\" style=\"color:#cc0000\">{}</span>",
-            escape_html(&error.to_string()),
+            escape_html(&katex_js_message(&error.to_string())),
             escape_html(&source.source)
         )
     });

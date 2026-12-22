@@ -1,3 +1,4 @@
+use super::DefineIssue;
 use super::evaluate::{Context, Scope};
 use super::fetcher::DocumentFetcher;
 use super::identifiers::is_valid_identifier;
@@ -17,13 +18,32 @@ pub(crate) fn is_js_space(ch: char) -> bool {
     )
 }
 
-pub(crate) fn evaluate_define_block(raw: &str, fetcher: &DocumentFetcher<'_>) -> Scope {
+pub(crate) fn evaluate_define_block(
+    raw: &str,
+    fetcher: &DocumentFetcher<'_>,
+) -> (Scope, Vec<DefineIssue>) {
     let mut scope = Scope::default();
-    let Ok(assignments) = Parser::new(raw).and_then(|mut parser| parser.define_block()) else {
-        return scope;
+    let mut errors = Vec::new();
+    let assignments = match Parser::new(raw).and_then(|mut parser| parser.define_block()) {
+        Ok(assignments) => assignments,
+        Err(message) => {
+            errors.push(DefineIssue::new(message, None));
+            return (scope, errors);
+        }
     };
     for (key, value) in assignments {
-        if !is_valid_identifier(&key) || scope.contains_key(&key) {
+        if !is_valid_identifier(&key) {
+            let message = format!(
+                "'{key}' is not a valid variable name (check reserved words / naming rules)"
+            );
+            errors.push(DefineIssue::new(message, Some(key)));
+            continue;
+        }
+        if scope.contains_key(&key) {
+            errors.push(DefineIssue::new(
+                format!("'{key}' is already defined"),
+                Some(key),
+            ));
             continue;
         }
         let context = Context {
@@ -31,11 +51,88 @@ pub(crate) fn evaluate_define_block(raw: &str, fetcher: &DocumentFetcher<'_>) ->
             allow_this: true,
             fetcher,
         };
-        if let Ok(result) = context.evaluate(&value) {
-            scope.insert(key, result);
+        match context.evaluate(&value) {
+            Ok(result) => {
+                scope.insert(key, result);
+            }
+            Err(message) => errors.push(DefineIssue::new(message, Some(key))),
         }
     }
-    scope
+    (scope, errors)
+}
+
+pub(crate) fn placement_errors(raw: Option<&str>, body: &str) -> Vec<DefineIssue> {
+    let mut errors = Vec::new();
+    if raw.is_some() && !has_define_entries(raw) {
+        errors.push(DefineIssue::new(
+            "A :::define block needs at least one entry.".to_owned(),
+            None,
+        ));
+    }
+    if has_stray_define_block(body) {
+        errors.push(DefineIssue::new(
+            "Only one :::define block is allowed, and it must be the first thing in the document."
+                .to_owned(),
+            None,
+        ));
+    }
+    errors
+}
+
+fn indent_stripped(line: &str) -> &str {
+    let spaces = line
+        .bytes()
+        .take(3)
+        .take_while(|&byte| byte == b' ')
+        .count();
+    &line[spaces..]
+}
+
+fn fence_opening(line: &str) -> Option<(u8, usize)> {
+    let rest = indent_stripped(line);
+    let marker = *rest.as_bytes().first()?;
+    let run = rest.bytes().take_while(|&byte| byte == marker).count();
+    (matches!(marker, b'`' | b'~') && run >= 3).then_some((marker, run))
+}
+
+fn has_stray_define_block(body: &str) -> bool {
+    let mut fence: Option<(u8, usize)> = None;
+    let mut open = false;
+    for line in body.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if let Some((marker, length)) = fence {
+            let rest = indent_stripped(line);
+            let run = rest.bytes().take_while(|&byte| byte == marker).count();
+            if run >= length
+                && rest[run..]
+                    .bytes()
+                    .all(|byte| byte == b' ' || byte == b'\t')
+            {
+                fence = None;
+            }
+            continue;
+        }
+        if let Some(opening) = fence_opening(line) {
+            fence = Some(opening);
+            continue;
+        }
+        let trimmed = line.trim_start_matches([' ', '\t']);
+        if !open {
+            open = trimmed
+                .get(..9)
+                .is_some_and(|head| head.eq_ignore_ascii_case(":::define"))
+                && !trimmed[9..]
+                    .bytes()
+                    .next()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+        } else if trimmed
+            .strip_prefix(":::")
+            .is_some_and(|rest| rest.bytes().all(|byte| byte == b' ' || byte == b'\t'))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn closing_line_end(text: &str, at: usize) -> Option<usize> {
@@ -136,15 +233,36 @@ mod tests {
     #[test]
     fn evaluates_blocks_skipping_bad_entries() {
         let fetcher = DocumentFetcher::new(&NoFetcher);
-        let scope = evaluate_define_block(
+        let (scope, errors) = evaluate_define_block(
             "a: 1\nget: 2\na: 3\nb: this.a + 1\nc: missing\nd: get('https://x.example/', '.v')",
             &fetcher,
         );
         assert_eq!(scope.get("a"), Some(&Value::Number(1.0)));
         assert_eq!(scope.get("b"), Some(&Value::Number(2.0)));
         assert_eq!(scope.len(), 2);
-        assert!(evaluate_define_block("a 1", &fetcher).is_empty());
+        let keys: Vec<_> = errors.iter().map(|error| error.key.as_deref()).collect();
+        assert_eq!(keys, [Some("get"), Some("a"), Some("c"), Some("d")]);
+        assert_eq!(
+            errors[0].message,
+            "'get' is not a valid variable name (check reserved words / naming rules)"
+        );
+        assert_eq!(errors[1].message, "'a' is already defined");
+        let (scope, errors) = evaluate_define_block("a 1", &fetcher);
+        assert!(scope.is_empty());
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].key, None);
         assert!(is_js_space('\u{2005}'));
         assert!(!is_js_space('x'));
+    }
+
+    #[test]
+    fn placement_ignores_fenced_and_lookalike_blocks() {
+        let fenced = "```  \n:::define\nx: 1\n:::\n```  \nText";
+        assert!(placement_errors(Some("x: 1"), fenced).is_empty());
+        assert!(placement_errors(Some("x: 1"), ":::define_x\n:::\n").is_empty());
+        assert_eq!(
+            placement_errors(Some("x: 1"), ":::define \nx: 1\n::: \n").len(),
+            1
+        );
     }
 }

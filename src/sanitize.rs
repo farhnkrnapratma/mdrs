@@ -303,7 +303,7 @@ fn decode_entity(text: &str) -> Option<(char, usize)> {
 }
 
 pub(crate) fn sanitize_url(href: &str) -> Option<&str> {
-    let value = href.trim();
+    let value = href.trim_matches(crate::define::is_js_space);
     if value.contains(['\u{e000}', '\u{e001}']) {
         return None;
     }
@@ -856,87 +856,6 @@ pub(crate) fn escape_html(value: &str) -> String {
     output
 }
 
-pub(crate) fn find_attr_value_start(tag: &str, name: &str) -> Option<usize> {
-    let mut needle = String::with_capacity(name.len() + 2);
-    needle.push_str(name);
-    needle.push_str("=\"");
-    let nlen = needle.len();
-    let mut in_dq = false;
-    let mut in_sq = false;
-    let mut i = 0;
-    while i + nlen <= tag.len() {
-        let c = tag[i..].chars().next()?;
-        match c {
-            '"' if !in_sq => {
-                in_dq = !in_dq;
-                i += 1;
-                continue;
-            }
-            '\'' if !in_dq => {
-                in_sq = !in_sq;
-                i += 1;
-                continue;
-            }
-            _ => {}
-        }
-        let starts_attribute = i > 0 && tag.as_bytes()[i - 1].is_ascii_whitespace();
-        if starts_attribute && !in_dq && !in_sq && tag[i..].starts_with(needle.as_str()) {
-            return Some(i + nlen);
-        }
-        i += c.len_utf8();
-    }
-    None
-}
-
-pub(crate) fn has_attribute(tag: &str, name: &str) -> bool {
-    let mut in_dq = false;
-    let mut in_sq = false;
-    let mut i = 0;
-    while let Some(c) = tag[i..].chars().next() {
-        match c {
-            '"' if !in_sq => in_dq = !in_dq,
-            '\'' if !in_dq => in_sq = !in_sq,
-            _ => {}
-        }
-        if !in_dq
-            && !in_sq
-            && i > 0
-            && tag.as_bytes()[i - 1].is_ascii_whitespace()
-            && tag[i..]
-                .get(..name.len())
-                .is_some_and(|candidate| candidate.eq_ignore_ascii_case(name))
-        {
-            let end = i + name.len();
-            if tag.as_bytes().get(end).is_some_and(|byte| {
-                byte.is_ascii_whitespace() || matches!(byte, b'=' | b'>' | b'/')
-            }) {
-                return true;
-            }
-        }
-        i += c.len_utf8();
-    }
-    false
-}
-
-pub(crate) fn tag_close_offset(tag: &str) -> Option<usize> {
-    let mut chars = tag.char_indices().peekable();
-    while let Some((i, ch)) = chars.next() {
-        match ch {
-            '>' => return Some(i),
-            '"' | '\'' => {
-                let quote = ch;
-                for (_, c) in chars.by_ref() {
-                    if c == quote {
-                        break;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1006,24 +925,6 @@ mod tests {
     fn escapes_stray_angle_brackets_and_closes_open_elements() {
         assert_eq!(sanitize_html("a < b"), "a &lt; b");
         assert_eq!(sanitize_html("<div><p>x"), "<div><p>x</p></div>");
-    }
-
-    #[test]
-    fn finds_attributes_outside_quoted_values() {
-        assert!(has_attribute("<p hidden>", "hidden"));
-        assert!(has_attribute("<p title='a' HIDDEN=\"\">", "hidden"));
-        assert!(!has_attribute("<p title='a hidden'>", "hidden"));
-        assert!(!has_attribute("<p hidden-x>", "hidden"));
-        assert!(!has_attribute("<p title=\"it's\" data-hidden>", "hidden"));
-        assert_eq!(
-            find_attr_value_start("<a 'x' href=\"y\">", "href"),
-            Some(13)
-        );
-        assert_eq!(
-            find_attr_value_start("<a title='href=\"y\"'>", "href"),
-            None
-        );
-        assert_eq!(tag_close_offset("<a title=\"x>"), None);
     }
 
     #[test]

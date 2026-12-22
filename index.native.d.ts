@@ -25,9 +25,29 @@ export interface BindingRenderOptions {
   diagrams?: 'pelers' | 'placeholder'
 }
 
+export declare function checkGetUrl(value: string): string
+
+export declare function decodeHtmlEntities(text: string): string
+
+export declare function extractDefineBlockJson(markdown: string): string
+
+export declare function extractFrontmatterJson(markdown: string): string
+
+export declare function extractHeadingsJson(html: string): string
+
 export declare function getUrls(markdown: string, responsesJson: string): Array<string>
 
+export declare function getValidationUrls(markdown: string, responsesJson: string): Array<string>
+
+export declare function importPostDocumentJson(text: string): string
+
+export declare function injectHeadingIds(html: string): string
+
 export declare function isMdrsPath(path: string): boolean
+
+export declare function markdownToPlainText(markdown: string): string
+
+export declare function prefixHashLinks(html: string): string
 
 export declare function prepareMarkdownPage(markdown: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage
 
@@ -35,8 +55,20 @@ export declare function prepareMarkdownPageWithResponses(markdown: string, respo
 
 export declare function renderMarkdown(markdown: string, options?: BindingRenderOptions | undefined | null): string
 
+export declare function renderMarkdownUnsafe(markdown: string, options?: BindingRenderOptions | undefined | null): string
+
+export declare function renderMarkdownUnsafeWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): string
+
 export declare function renderMarkdownWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): string
 
 export declare function resolveDefines(markdown: string): string
 
 export declare function resolveDefinesWithResponses(markdown: string, responsesJson: string): string
+
+export declare function sanitizeHtml(html: string): string
+
+export declare function sanitizeUrl(href: string): string | null
+
+export declare function usesLiveData(markdown: string): boolean
+
+export declare function validateDefineForSaveWithResponses(markdown: string, responsesJson: string): string
