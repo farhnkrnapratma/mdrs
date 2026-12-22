@@ -11,6 +11,8 @@ mod details;
 mod diagrams;
 mod footnotes;
 mod markdown;
+mod math;
+mod placeholders;
 mod sanitize;
 mod steps;
 
@@ -131,7 +133,7 @@ fn html_with_options(markdown: &str, options: &RenderOptions) -> Result<String, 
     let resolved = markdown::ResolvedOptions::new(options);
     let source = resolve_without_data(markdown)?;
     check_rendered_output_size(&source)?;
-    let html = markdown::render(&source, &resolved);
+    let html = markdown::render(&source, &resolved)?;
     check_rendered_output_size(&html)?;
     let html = markdown::restore_extensions(&html)?;
     check_rendered_output_size(&html)?;
@@ -161,7 +163,7 @@ fn html_with_data(
     let (source, scope) = define::resolve_with_scope(&markdown::prepare_source(markdown), data)?;
     let source = markdown::resolve_conditionals(&source, &scope, data, true)?;
     check_rendered_output_size(&source)?;
-    let html = markdown::render(&source, &resolved);
+    let html = markdown::render(&source, &resolved)?;
     check_rendered_output_size(&html)?;
     let html = markdown::restore_extensions(&html)?;
     check_rendered_output_size(&html)?;
@@ -301,7 +303,7 @@ mod tests {
 
     #[test]
     fn rejects_katex_output_over_the_size_limit() {
-        let source = "$x^2$ ".repeat(10_000);
+        let source = "$$x^2$$ ".repeat(10_000);
         assert!(matches!(
             render_markdown(&source),
             Err(RenderError::DocumentTooLarge { maximum, .. }) if maximum == MAX_RENDERED_OUTPUT_LENGTH

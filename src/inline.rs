@@ -103,6 +103,7 @@ pub(crate) fn map_inline<'a>(
     let mut links = Vec::new();
     let mut image: Option<(String, String, String)> = None;
     let mut code_block = false;
+    let mut html_link = false;
     for event in events {
         if let Some((_, alt, _)) = image.as_mut() {
             match event {
@@ -160,7 +161,16 @@ pub(crate) fn map_inline<'a>(
                 code_block = false;
                 out.push(Event::End(TagEnd::CodeBlock));
             }
-            Event::Text(text) if links.is_empty() && !code_block => {
+            Event::InlineHtml(html) => {
+                let lower = html.to_ascii_lowercase();
+                if !html_link && lower.starts_with("<a ") {
+                    html_link = true;
+                } else if html_link && lower.starts_with("</a>") {
+                    html_link = false;
+                }
+                out.push(Event::InlineHtml(html));
+            }
+            Event::Text(text) if links.is_empty() && !code_block && !html_link => {
                 autolink(&text, options, &mut out)
             }
             other => out.push(other),

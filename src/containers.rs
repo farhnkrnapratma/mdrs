@@ -1,11 +1,10 @@
 use std::fmt::Write as _;
 
 use crate::inline::EXTERNAL_LINK_SVG;
+use crate::placeholders::{Store, protect_fenced_code, protect_inline_code};
 use crate::sanitize::{escape_attr, escape_html, sanitize_url};
 
 const MAX_CONTAINER_DEPTH: usize = 16;
-const OPEN: char = '\u{e000}';
-const CLOSE: char = '\u{e001}';
 
 type Attrs = Vec<(String, String)>;
 
@@ -133,108 +132,6 @@ pub(crate) fn strip_attrs(source: &str) -> String {
     }
     output.push_str(&source[cursor..]);
     output
-}
-
-struct Store(Vec<String>);
-
-impl Store {
-    fn key(&mut self, kind: &str, value: String) -> String {
-        let key = format!("{OPEN}{kind}_{}{CLOSE}", self.0.len());
-        self.0.push(value);
-        key
-    }
-
-    fn restore(&self, text: &str) -> String {
-        let mut output = String::with_capacity(text.len());
-        let mut rest = text;
-        while let Some(at) = rest.find(OPEN) {
-            output.push_str(&rest[..at]);
-            let close = rest[at..].find(CLOSE).map_or(rest.len(), |end| at + end);
-            let number = rest[at..close].rsplit('_').next().unwrap_or_default();
-            output.push_str(&self.0[number.parse::<usize>().unwrap_or_default()]);
-            rest = &rest[close + CLOSE.len_utf8()..];
-        }
-        output.push_str(rest);
-        output
-    }
-}
-
-fn fence_open(line: &str) -> Option<(char, usize)> {
-    let trimmed = line.trim_start_matches([' ', '\t']);
-    let marker = trimmed
-        .chars()
-        .next()
-        .filter(|ch| matches!(ch, '`' | '~'))?;
-    let count = trimmed.chars().take_while(|ch| *ch == marker).count();
-    (count >= 3).then_some((marker, count))
-}
-
-fn fence_closes(line: &str, marker: char, count: usize) -> bool {
-    let trimmed = line
-        .trim_start_matches([' ', '\t'])
-        .trim_end_matches('\r')
-        .trim_end_matches([' ', '\t']);
-    trimmed.chars().count() >= count && trimmed.chars().all(|ch| ch == marker)
-}
-
-fn protect_fenced_code(text: &str, store: &mut Store) -> String {
-    let lines: Vec<&str> = text.split('\n').collect();
-    let mut output = Vec::with_capacity(lines.len());
-    let mut index = 0;
-    while index < lines.len() {
-        let Some((marker, count)) = fence_open(lines[index]) else {
-            output.push(lines[index].to_owned());
-            index += 1;
-            continue;
-        };
-        let mut close = index + 1;
-        while close < lines.len() && !fence_closes(lines[close], marker, count) {
-            close += 1;
-        }
-        let end = close.min(lines.len() - 1);
-        output.push(store.key("FENCED_CODE", lines[index..=end].join("\n")));
-        index = end + 1;
-    }
-    output.join("\n")
-}
-
-fn protect_inline_code(text: &str, store: &mut Store) -> String {
-    let mut lines = Vec::new();
-    for line in text.split('\n') {
-        if !line.contains('`') {
-            lines.push(line.to_owned());
-            continue;
-        }
-        let mut runs = Vec::new();
-        let mut at = 0;
-        while let Some(start) = line[at..].find('`').map(|found| at + found) {
-            let end = start
-                + line[start..]
-                    .find(|ch| ch != '`')
-                    .unwrap_or(line.len() - start);
-            runs.push((start, end));
-            at = end;
-        }
-        let mut output = String::with_capacity(line.len());
-        let mut cursor = 0;
-        let mut index = 0;
-        while index < runs.len() {
-            let (start, end) = runs[index];
-            let Some(close) =
-                (index + 1..runs.len()).find(|&other| runs[other].1 - runs[other].0 == end - start)
-            else {
-                index += 1;
-                continue;
-            };
-            output.push_str(&line[cursor..start]);
-            output.push_str(&store.key("INLINE_CODE", line[start..runs[close].1].to_owned()));
-            cursor = runs[close].1;
-            index = close + 1;
-        }
-        output.push_str(&line[cursor..]);
-        lines.push(output);
-    }
-    lines.join("\n")
 }
 
 fn quote_marker(line: &str) -> Option<usize> {
@@ -613,11 +510,10 @@ impl Parser {
 }
 
 pub(crate) fn parse(markdown: &str) -> String {
-    let source = markdown.replace([OPEN, CLOSE], "");
-    let mut store = Store(Vec::new());
-    let text = protect_fenced_code(&source, &mut store);
+    let mut store = Store::default();
+    let text = protect_fenced_code(markdown, &mut store);
     let text = protect_inline_code(&text, &mut store);
-    let attr_source = |value: &str| parse_attrs(&store.restore(value));
+    let attr_source = |value: &str| parse_attrs(&Store::strip_tokens(&store.restore(value)));
     let mut parser = Parser {
         stack: vec![Frame::new(String::new(), Vec::new(), String::new(), 0, 0)],
     };
@@ -726,13 +622,5 @@ mod tests {
             let expected = format!("{}\n", case["markdown"].as_str().expect("markdown"));
             assert_eq!(parse(source), expected, "{source:?}");
         }
-    }
-
-    #[test]
-    fn drops_placeholder_characters_from_the_source() {
-        assert_eq!(
-            parse("a\u{e000}FENCED_CODE_0\u{e001}b"),
-            "aFENCED_CODE_0b\n"
-        );
     }
 }

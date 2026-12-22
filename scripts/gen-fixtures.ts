@@ -4,7 +4,7 @@
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { containerCases, renderCases, stepCases } from "./container-cases";
+import { containerCases, mathCases, renderCases, stepCases } from "./container-cases";
 
 const idstead = resolve(process.env.IDSTEAD_DIR ?? "../idstead");
 const { renderMarkdown } = (await import(
@@ -73,3 +73,14 @@ const { parseSteps } = (await import(join(idstead, "packages/mdrs/core/src/rende
 const steps = stepCases.map((source) => ({ source, html: parseSteps(source) }));
 writeFileSync("tests/fixtures/steps.json", `${JSON.stringify(steps, null, 2)}\n`);
 console.log(`${steps.length} step cases written`);
+
+const { extractMath } = (await import(join(idstead, "packages/mdrs/core/src/render/math.ts"))) as {
+  extractMath: (markdown: string, sources: Map<string, { source: string; display: boolean }>) => string;
+};
+const math = mathCases.map((source) => {
+  const sources = new Map<string, { source: string; display: boolean }>();
+  const markdown = extractMath(source, sources);
+  return { source, markdown, sources: [...sources.entries()].map(([key, value]) => ({ key, ...value })) };
+});
+writeFileSync("tests/fixtures/math.json", `${JSON.stringify(math, null, 2)}\n`);
+console.log(`${math.length} math cases written`);

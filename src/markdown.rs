@@ -2,7 +2,6 @@ use std::fmt::Write;
 
 use rustc_hash::FxHashMap;
 
-use katex::{KatexContext, Settings};
 use pulldown_cmark::{Options, Parser, html};
 use serde_json::Value;
 
@@ -293,11 +292,11 @@ fn interpolation_name(line: &str, start: usize) -> Option<(usize, &str)> {
     }
 }
 
-pub(crate) fn render(markdown: &str, options: &ResolvedOptions) -> String {
-    render_markdown_fragment(
-        &containers::parse(&preprocess_extensions(markdown)),
-        options,
-    )
+pub(crate) fn render(markdown: &str, options: &ResolvedOptions) -> Result<String, RenderError> {
+    let source = crate::placeholders::strip_placeholder_chars(&preprocess_extensions(markdown));
+    let (text, math) = crate::math::extract(&source);
+    let html = render_markdown_fragment(&containers::parse(&text), options);
+    crate::math::restore(&html, &math)
 }
 
 pub(crate) fn resolve_conditionals(
@@ -415,8 +414,7 @@ const PARSER_OPTIONS: Options = Options::from_bits_truncate(
     Options::ENABLE_TABLES.bits()
         | Options::ENABLE_FOOTNOTES.bits()
         | Options::ENABLE_STRIKETHROUGH.bits()
-        | Options::ENABLE_TASKLISTS.bits()
-        | Options::ENABLE_MATH.bits(),
+        | Options::ENABLE_TASKLISTS.bits(),
 );
 
 pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions) -> String {
@@ -434,15 +432,14 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
 }
 
 pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
-    if !html.contains("class=\"math ")
-        && !html.contains("<h2>References</h2>")
+    if !html.contains("<h2>References</h2>")
         && !html.contains("<details")
         && !html.contains("<div class=\"mdrs-steps\"")
         && !html.contains("<p>REFERENCESPLACEMENT</p>")
     {
         return Ok(html.to_owned());
     }
-    let output = render_math(html)?;
+    let output = html.to_owned();
     let output = crate::details::parse_details_blocks(&output);
     let output = crate::steps::parse_steps(&output);
     let output = output.replace(
@@ -453,79 +450,6 @@ pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
         "<p>REFERENCESPLACEMENT</p>",
         "<section class=\"mdrs-references\"><h2>References</h2></section>",
     ))
-}
-
-fn render_math(html: &str) -> Result<String, RenderError> {
-    let context = KatexContext::default();
-    let inline_settings = Settings::builder().display_mode(false).build();
-    let block_settings = Settings::builder().display_mode(true).build();
-    let html = replace_math_element(
-        html,
-        "<div class=\"mdrs-math mdrs-math--block\">",
-        "</div>",
-        &context,
-        &block_settings,
-        true,
-    )?;
-    let html = replace_math_element(
-        &html,
-        "<span class=\"math math-inline\">",
-        "</span>",
-        &context,
-        &inline_settings,
-        false,
-    )?;
-    replace_math_element(
-        &html,
-        "<span class=\"math math-display\">",
-        "</span>",
-        &context,
-        &inline_settings,
-        false,
-    )
-}
-
-fn replace_math_element(
-    html: &str,
-    opening: &str,
-    closing: &str,
-    context: &KatexContext,
-    settings: &Settings,
-    display: bool,
-) -> Result<String, RenderError> {
-    let mut output = String::with_capacity(html.len());
-    let mut remaining = html;
-    while let Some(start) = remaining.find(opening) {
-        output.push_str(&remaining[..start]);
-        let body_start = start + opening.len();
-        let Some(end) = remaining[body_start..].find(closing) else {
-            output.push_str(&remaining[start..]);
-            return Ok(output);
-        };
-        let body_end = body_start + end;
-        let source = decode_code_block_entities(&remaining[body_start..body_end]);
-        match katex::render_to_string(context, &source, settings) {
-            Ok(rendered) => {
-                crate::check_rendered_output_size(&rendered)?;
-                if display {
-                    output.push_str("<div class=\"mdrs-math mdrs-math--block\">");
-                    output.push_str(&rendered);
-                    output.push_str("</div>");
-                } else {
-                    output.push_str(&rendered);
-                }
-            }
-            Err(_) => {
-                output.push_str(opening);
-                output.push_str(&remaining[body_start..body_end]);
-                output.push_str(closing);
-            }
-        }
-        remaining = &remaining[body_end + closing.len()..];
-    }
-    output.push_str(remaining);
-    crate::check_rendered_output_size(&output)?;
-    Ok(output)
 }
 
 pub(crate) fn mark_references(html: &str) -> String {
@@ -556,33 +480,12 @@ pub(crate) fn encode_uri_component(value: &str) -> String {
     output
 }
 
-fn decode_code_block_entities(value: &str) -> String {
-    value
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-}
-
 fn preprocess_extensions(source: &str) -> String {
     let mut output = Vec::new();
     let mut lines = source.lines().peekable();
     while let Some(line) = lines.next() {
         let trimmed = line.trim();
-        if trimmed.eq_ignore_ascii_case(":::math") {
-            let mut body = Vec::new();
-            for next in lines.by_ref() {
-                if next.trim() == ":::" {
-                    break;
-                }
-                body.push(next);
-            }
-            output.push(format!(
-                "<div class=\"mdrs-math mdrs-math--block\">{}</div>",
-                crate::sanitize::escape_html(&body.join("\n"))
-            ));
-        } else if trimmed.eq_ignore_ascii_case(":::references") {
+        if trimmed.eq_ignore_ascii_case(":::references") {
             let mut definitions = Vec::new();
             for next in lines.by_ref() {
                 if next.trim() == ":::" {
@@ -774,29 +677,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_math_output_over_the_size_limit_in_blocks() {
-        let html = "<div class=\"mdrs-math mdrs-math--block\">x^2</div>".repeat(10_000);
-        assert!(render_math(&html).is_err());
-    }
-
-    #[test]
-    fn leaves_unclosed_and_invalid_math_untouched() {
-        let html = "<span class=\"math math-inline\">x^2";
-        assert_eq!(render_math(html).unwrap(), html);
-        let html = "<span class=\"math math-inline\">\\undefinedcommand</span>";
-        assert_eq!(render_math(html).unwrap(), html);
-    }
-
-    #[test]
     fn leaves_plain_html_alone() {
         assert_eq!(restore_extensions("<p>plain</p>").unwrap(), "<p>plain</p>");
     }
 
     #[test]
     fn preprocesses_extension_blocks() {
-        let source = ":::math\nx<y\n:::\n:::references\n[1]: x\n:::\n::::verbatim\n:::\n::::\n:::verbatim\n**raw**\n:::\ntail";
+        let source =
+            ":::references\n[1]: x\n:::\n::::verbatim\n:::\n::::\n:::verbatim\n**raw**\n:::\ntail";
         let output = preprocess_extensions(source);
-        assert!(output.contains("x&lt;y"));
         assert!(output.contains("REFERENCESPLACEMENT"));
         assert!(output.contains("<pre class=\"mdrs-verbatim\"><code>:::</code></pre>"));
         assert!(output.contains("**raw**"));
