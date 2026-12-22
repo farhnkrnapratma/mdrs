@@ -89,7 +89,7 @@ Risk of data loss, security exposure or irreversible damage.
 :::
 ```
 
-GitHub alert syntax renders the same callouts in the TypeScript engine (not in `@mdrs/core` 1.0.0-alpha4):
+GitHub alert syntax renders the same callouts in the TypeScript engine (not in `@mdrs/core` 1.0.0-alpha5):
 
 ```mdrs
 > [!WARNING]
@@ -336,7 +336,7 @@ Written by **${author}**.
 - `url`: `https://`, no credentials, public host (no localhost, private or link-local ranges, no IP literals). The response must be 2xx, JSON, ≤ 256 KB, within 5 seconds; redirects are not followed; no cookies are sent.
 - `path`: jq-style, starting with `.`: `.name`, `.profile.name`, `.items[0].title`, `.["odd-key"]`.
 - The value must be a string, number or boolean. Each URL is fetched once per render; at most 10 distinct URLs per document.
-- Not available in `@mdrs/core` 1.0.0-alpha4.
+- Not available in `@mdrs/core` 1.0.0-alpha5.
 
 ## Escaping
 
