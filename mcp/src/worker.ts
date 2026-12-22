@@ -17,11 +17,20 @@ function withCors(response: Response): Response {
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+interface Env {
+    RATE_LIMITER: RateLimit;
+}
+
 export default {
-    async fetch(request: Request): Promise<Response> {
+    async fetch(request: Request, env: Env): Promise<Response> {
         const { pathname } = new URL(request.url);
         if (pathname !== PATH && pathname !== `${PATH}/`) return new Response('Not found', { status: 404 });
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+        const client = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+        const { success } = await env.RATE_LIMITER.limit({ key: client });
+        if (!success) {
+            return new Response('Too many requests', { status: 429, headers: { ...CORS, 'Retry-After': '60' } });
+        }
         await load(wasm);
         const server = createServer({ prepareMarkdownPage, prepareMarkdownPageWithData });
         const transport = new WebStandardStreamableHTTPServerTransport({

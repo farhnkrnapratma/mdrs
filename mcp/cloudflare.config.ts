@@ -1,4 +1,4 @@
-import { defineConfig } from 'cf/config';
+import { bindings, defineConfig } from 'cf/config';
 import * as entrypoint from './src/worker.ts' with { type: 'cf-worker' };
 
 export default defineConfig({
@@ -7,6 +7,9 @@ export default defineConfig({
         name: 'mdrs-mcp',
         entrypoint,
         compatibilityDate: '2026-12-15',
+        env: {
+            RATE_LIMITER: bindings.rateLimit({ namespace: '2001', simple: { limit: 60, period: 60 } })
+        },
         domains: ['mcp.fkp.my.id'],
         workersDev: false,
         observability: { enabled: true }
