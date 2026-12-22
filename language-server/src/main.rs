@@ -66,7 +66,9 @@ fn main() -> ExitCode {
             let (connection, threads) = Connection::stdio();
             let served = serve(&connection);
             drop(connection);
-            match served.and_then(|()| Ok(threads.join()?)) {
+            // Join even after an error, so the writer flushes the responses already queued.
+            let joined = threads.join();
+            match served.and(joined.map_err(Into::into)) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("{NAME}: {error}");

@@ -80,6 +80,23 @@ fn speaks_json_rpc_over_stdio() {
 }
 
 #[test]
+fn answers_initialize_before_failing_on_a_closed_input() {
+    let mut child = Command::new(BINARY)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    let message = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#;
+    let mut stdin = child.stdin.take().expect("stdin");
+    stdin.write_all(frame(message).as_bytes()).expect("write");
+    drop(stdin);
+    let output = child.wait_with_output().expect("wait");
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("\"capabilities\""));
+}
+
+#[test]
 fn fails_when_the_handshake_breaks() {
     let mut child = Command::new(BINARY)
         .stdin(Stdio::piped())
