@@ -569,6 +569,7 @@ name = "mdrs"
 version = "1.0.0-alpha6"
 dependencies = [
  "ammonia",
+ "html5ever",
  "katex-rs",
  "napi",
  "napi-build",

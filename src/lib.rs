@@ -14,6 +14,8 @@ mod sanitize;
 mod bindings;
 
 mod headings;
+#[cfg(test)]
+mod oracle_tests;
 /// The file extension used by MDRS documents, without the leading dot.
 pub const FILE_EXTENSION: &str = "mdrs";
 

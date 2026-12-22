@@ -53,3 +53,6 @@ codegen-units = 1
 
 [lints.clippy]
 format_push_string = "warn"
+
+[dev-dependencies]
+html5ever = "0.40.1"
