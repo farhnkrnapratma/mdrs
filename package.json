@@ -49,7 +49,6 @@
   "keywords": [
     "markdown",
     "commonmark",
-    "gfm",
     "parser",
     "directives",
     "mdrs"
