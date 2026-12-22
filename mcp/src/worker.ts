@@ -18,7 +18,8 @@ function withCors(response: Response): Response {
 }
 
 interface Env {
-    RATE_LIMITER: RateLimit;
+    CLIENT_LIMITER: RateLimit;
+    GLOBAL_LIMITER: RateLimit;
 }
 
 export default {
@@ -27,8 +28,11 @@ export default {
         if (pathname !== PATH && pathname !== `${PATH}/`) return new Response('Not found', { status: 404 });
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
         const client = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-        const { success } = await env.RATE_LIMITER.limit({ key: client });
-        if (!success) {
+        const [perClient, overall] = await Promise.all([
+            env.CLIENT_LIMITER.limit({ key: client }),
+            env.GLOBAL_LIMITER.limit({ key: 'all' })
+        ]);
+        if (!perClient.success || !overall.success) {
             return new Response('Too many requests', { status: 429, headers: { ...CORS, 'Retry-After': '60' } });
         }
         await load(wasm);

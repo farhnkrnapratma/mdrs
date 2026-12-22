@@ -8,7 +8,8 @@ export default defineConfig({
         entrypoint,
         compatibilityDate: '2026-12-15',
         env: {
-            RATE_LIMITER: bindings.rateLimit({ namespace: '2001', simple: { limit: 60, period: 60 } })
+            CLIENT_LIMITER: bindings.rateLimit({ namespace: '2001', simple: { limit: 20, period: 60 } }),
+            GLOBAL_LIMITER: bindings.rateLimit({ namespace: '2002', simple: { limit: 30, period: 60 } })
         },
         domains: ['mcp.fkp.my.id'],
         workersDev: false,

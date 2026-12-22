@@ -22,7 +22,7 @@ A hosted copy speaks Streamable HTTP at `https://mcp.fkp.my.id/mdrs`:
 claude mcp add --transport http mdrs https://mcp.fkp.my.id/mdrs
 ```
 
-It allows about 60 requests a minute per client IP and answers 429 beyond that. It runs `src/worker.ts` on Cloudflare Workers; `cf deploy` from this folder publishes it.
+It allows about 20 requests a minute per client IP and 30 a minute in total, and answers 429 beyond that. It runs `src/worker.ts` on Cloudflare Workers; `cf deploy` from this folder publishes it.
 
 ## Tools
 
