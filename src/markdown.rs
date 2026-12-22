@@ -574,7 +574,7 @@ fn restore_task_states(html: &str) -> String {
     ];
     let mut output = String::with_capacity(html.len());
     let mut remaining = html;
-    while let Some(start) = remaining.find("<li") {
+    while let Some(start) = find_list_item(remaining) {
         output.push_str(&remaining[..start]);
         let Some(open_relative_end) = remaining[start..].find('>') else {
             output.push_str(&remaining[start..]);
@@ -636,13 +636,33 @@ fn restore_task_states(html: &str) -> String {
     output
 }
 
+fn is_list_item_open(html: &str) -> bool {
+    html.starts_with("<li")
+        && html
+            .as_bytes()
+            .get(3)
+            .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>')
+}
+
+fn find_list_item(html: &str) -> Option<usize> {
+    let mut cursor = 0;
+    while let Some(relative) = html[cursor..].find("<li") {
+        let start = cursor + relative;
+        if is_list_item_open(&html[start..]) {
+            return Some(start);
+        }
+        cursor = start + 3;
+    }
+    None
+}
+
 fn matching_list_item_end(html: &str, body_start: usize) -> Option<usize> {
     let mut depth = 1;
     let mut cursor = body_start;
     while cursor < html.len() {
         let relative = html[cursor..].find('<')?;
         let tag_start = cursor + relative;
-        if html[tag_start..].starts_with("<li") {
+        if is_list_item_open(&html[tag_start..]) {
             depth += 1;
         } else if html[tag_start..].starts_with("</li>") {
             depth -= 1;
@@ -1093,6 +1113,19 @@ mod tests {
         assert_eq!(render_math(html).unwrap(), html);
         let html = "<span class=\"math math-inline\">\\undefinedcommand</span>";
         assert_eq!(render_math(html).unwrap(), html);
+    }
+
+    #[test]
+    fn skips_tags_that_only_start_with_li() {
+        let html = "<svg><line x1=\"1\"/></svg><link rel=\"x\"><ul><li>[*] going</li>\
+<li class=\"a\">[?] asked</li></ul>";
+        let output = restore_task_states(html);
+        assert!(output.starts_with("<svg><line x1=\"1\"/></svg><link rel=\"x\"><ul>"));
+        assert!(output.contains("mdrs-task--in-progress"));
+        assert!(output.contains("mdrs-task--question"));
+        assert!(!output.contains("[*]"));
+        assert!(!output.contains("[?]"));
+        assert_eq!(restore_task_states("<ul><li class"), "<ul><li class");
     }
 
     #[test]
