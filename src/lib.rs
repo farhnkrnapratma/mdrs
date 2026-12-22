@@ -7,6 +7,7 @@ use std::path::Path;
 mod blocks;
 mod containers;
 mod define;
+mod details;
 mod diagrams;
 mod markdown;
 mod sanitize;
@@ -348,7 +349,7 @@ A --> B
 type: bar
 ```
 
-:::embed url="https://example.com/video"
+:::embed url="https://youtu.be/abc123"
 
 See the source[^spec].
 

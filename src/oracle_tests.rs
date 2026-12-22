@@ -154,6 +154,9 @@ fn renders_like_the_typescript_engine() {
         let rust = render_markdown_with_options(&source, &options)
             .map(|html| canonical(&html))
             .unwrap_or_else(|error| format!("error: {error}"));
+        if std::env::var("MDRS_ORACLE_CASE").is_ok_and(|wanted| wanted == name) {
+            println!("{source}\n--- ts\n{}\n--- rs\n{rust}", canonical(&html));
+        }
         let same = rust == canonical(&html);
         match (same, gaps.contains(name.as_str())) {
             (false, false) => regressions.push(first_difference(&name, &canonical(&html), &rust)),

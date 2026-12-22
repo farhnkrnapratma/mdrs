@@ -294,7 +294,10 @@ fn interpolation_name(line: &str, start: usize) -> Option<(usize, &str)> {
 }
 
 pub(crate) fn render(markdown: &str, options: &ResolvedOptions) -> String {
-    containers::render(&preprocess_extensions(markdown), options)
+    render_markdown_fragment(
+        &containers::parse(&preprocess_extensions(markdown)),
+        options,
+    )
 }
 
 pub(crate) fn resolve_conditionals(
@@ -435,6 +438,7 @@ pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
         && !html.contains("<pre><code class=\"language-mermaid\">")
         && !html.contains("<pre><code class=\"language-chart\">")
         && !html.contains("<h2>References</h2>")
+        && !html.contains("<details")
         && !html.contains("<p>REFERENCESPLACEMENT</p>")
     {
         return Ok(html.to_owned());
@@ -442,6 +446,7 @@ pub(crate) fn restore_extensions(html: &str) -> Result<String, RenderError> {
     let mut output = render_math(html)?;
     output = restore_code_block(&output, "mermaid", "mdrs-mermaid");
     let output = restore_code_block(&output, "chart", "mdrs-chart");
+    let output = crate::details::parse_details_blocks(&output);
     let output = output.replace(
         "<h2>References</h2>",
         "<h2><span class=\"mdrs-references\">References</span></h2>",
@@ -608,15 +613,6 @@ fn preprocess_extensions(source: &str) -> String {
             output.push(format!(
                 "<div class=\"mdrs-math mdrs-math--block\">{}</div>",
                 crate::sanitize::escape_html(&body.join("\n"))
-            ));
-        } else if trimmed.to_ascii_lowercase().starts_with(":::embed ") {
-            let url = trimmed
-                .split_once("url=")
-                .map(|(_, value)| value.trim().trim_matches(['"', '\'']))
-                .unwrap_or_default();
-            output.push(format!(
-                "<div class=\"mdrs-embed\" data-mdrs-embed-url=\"{}\"></div>",
-                crate::sanitize::escape_html(url)
             ));
         } else if trimmed.eq_ignore_ascii_case(":::references") {
             let mut definitions = Vec::new();
@@ -837,14 +833,12 @@ mod tests {
 
     #[test]
     fn preprocesses_extension_blocks() {
-        let source = ":::math\nx<y\n:::\n:::embed url=\"https://e.test/?a=1&b=2\"\n:::references\n[1]: x\n:::\n::::verbatim\n:::\n::::\n:::verbatim\n**raw**\n:::\ntail";
+        let source = ":::math\nx<y\n:::\n:::references\n[1]: x\n:::\n::::verbatim\n:::\n::::\n:::verbatim\n**raw**\n:::\ntail";
         let output = preprocess_extensions(source);
         assert!(output.contains("x&lt;y"));
-        assert!(output.contains("data-mdrs-embed-url=\"https://e.test/?a=1&amp;b=2\""));
         assert!(output.contains("REFERENCESPLACEMENT"));
         assert!(output.contains("<pre class=\"mdrs-verbatim\"><code>:::</code></pre>"));
         assert!(output.contains("**raw**"));
-        assert!(preprocess_extensions(":::embed nothing").contains("data-mdrs-embed-url=\"\""));
     }
 
     #[test]

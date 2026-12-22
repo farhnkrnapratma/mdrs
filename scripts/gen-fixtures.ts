@@ -4,6 +4,7 @@
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { containerCases } from "./container-cases";
 
 const idstead = resolve(process.env.IDSTEAD_DIR ?? "../idstead");
 const { renderMarkdown } = (await import(
@@ -55,3 +56,10 @@ try {
 writeFileSync("tests/fixtures/render.json", `${JSON.stringify({ options, cases }, null, 2)}\n`);
 console.log(`${cases.length} cases written; skipped ${skipped.length}`);
 for (const line of skipped) console.log(`  skipped ${line}`);
+
+const { parseContainers } = (await import(
+  join(idstead, "packages/mdrs/core/src/render/containers.ts")
+)) as { parseContainers: (markdown: string) => string };
+const containers = containerCases.map((source) => ({ source, markdown: parseContainers(source) }));
+writeFileSync("tests/fixtures/containers.json", `${JSON.stringify(containers, null, 2)}\n`);
+console.log(`${containers.length} container cases written`);

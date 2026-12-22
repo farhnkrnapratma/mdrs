@@ -803,17 +803,40 @@ pub(crate) fn sanitize_html(html: &str) -> String {
     out
 }
 
+pub(crate) fn escape_attr(value: &str) -> String {
+    let mut output = String::with_capacity(value.len());
+    for (index, ch) in value.char_indices() {
+        match ch {
+            '&' if is_entity_reference(&value[index + 1..]) => output.push('&'),
+            _ => push_escaped(&mut output, ch),
+        }
+    }
+    output
+}
+
+fn is_entity_reference(after: &str) -> bool {
+    let name = after.strip_prefix('#').unwrap_or(after);
+    let len = name
+        .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
+        .unwrap_or(name.len());
+    len > 0 && name[len..].starts_with(';')
+}
+
+fn push_escaped(output: &mut String, ch: char) {
+    match ch {
+        '&' => output.push_str("&amp;"),
+        '<' => output.push_str("&lt;"),
+        '>' => output.push_str("&gt;"),
+        '"' => output.push_str("&quot;"),
+        '\'' => output.push_str("&#39;"),
+        _ => output.push(ch),
+    }
+}
+
 pub(crate) fn escape_html(value: &str) -> String {
     let mut output = String::with_capacity(value.len());
     for ch in value.chars() {
-        match ch {
-            '&' => output.push_str("&amp;"),
-            '<' => output.push_str("&lt;"),
-            '>' => output.push_str("&gt;"),
-            '"' => output.push_str("&quot;"),
-            '\'' => output.push_str("&#39;"),
-            _ => output.push(ch),
-        }
+        push_escaped(&mut output, ch);
     }
     output
 }
