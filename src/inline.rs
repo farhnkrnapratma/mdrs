@@ -293,9 +293,6 @@ fn url_at(text: &str, start: usize) -> Option<(usize, String)> {
         .find(|ch: char| ch.is_whitespace() || ch == '<')
         .map_or(body.len(), |end| host + end);
     let candidate = backpedal(&rest[..prefix.len() + tail]);
-    if candidate.len() <= prefix.len() {
-        return None;
-    }
     let href = if prefix.eq_ignore_ascii_case("www.") {
         format!("http://{candidate}")
     } else {
@@ -405,5 +402,31 @@ mod tests {
         assert!(image_html("/clip.mp4", "", "").contains(
             "<video controls preload=\"metadata\" playsinline src=\"/clip.mp4\"></video>"
         ));
+    }
+
+    #[test]
+    fn renders_post_images_emails_and_trailing_text() {
+        let render = |markdown: &str| render_markdown(markdown).expect("render");
+        assert!(
+            render("![a `b` c](https://cdn.example/blog/my-post/images/cover.avif)").contains(
+                "<img src=\"https://cdn.example/blog/my-post/images/cover.webp\" alt=\"a b c\""
+            )
+        );
+        assert!(render(
+            "![s](https://cdn.example/staging/blog/0123abcd-0123-4567-89ab-0123456789ab/images/x-1.avif)"
+        )
+        .contains("<picture>"));
+        assert!(
+            !render("![n](https://cdn.example/blog/Bad_Post/images/cover.avif)")
+                .contains("<picture>")
+        );
+        assert!(render("<a@b.example>").contains("<a href=\"mailto:a@b.example\">a@b.example</a>"));
+        let html = render("mail a@.example and a@b.example.");
+        assert!(html.contains("mail a@.example and <a href=\"mailto:a@b.example\">"));
+        assert!(html.ends_with("</a>.</p>\n"));
+        assert!(render("see https://example.com/x, then text").contains("</a>, then text</p>"));
+        assert!(render("![*a* b](https://e.example/x.png)").contains("alt=\"a b\""));
+        assert!(render("www.- and https://-").contains("<a href=\"https://-\""));
+        assert!(render("end https://example.com").contains("</svg></a></p>"));
     }
 }

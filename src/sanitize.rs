@@ -537,10 +537,8 @@ fn parse_attrs(source: &str) -> Vec<(String, Option<String>)> {
                 let end = after_eq
                     .find(|ch: char| ch.is_whitespace() || "\"'=<>`".contains(ch))
                     .unwrap_or(after_eq.len());
-                if end > 0 {
-                    value = Some(after_eq[..end].to_owned());
-                    rest = &after_eq[end..];
-                }
+                value = Some(after_eq[..end].to_owned());
+                rest = &after_eq[end..];
             }
         }
         attrs.push((name, value));
@@ -991,5 +989,102 @@ mod tests {
             let html = sanitize_html(input);
             assert!(!html.contains("<div"), "{input:?} -> {html:?}");
         }
+    }
+
+    #[test]
+    fn sanitizes_like_the_typescript_allowlist() {
+        for (input, expected) in [
+            (
+                r#"<iframe src="https://www.youtube.com/embed/abc_1" loading="lazy" allowfullscreen></iframe>"#,
+                r#"<iframe src="https://www.youtube.com/embed/abc_1" loading="lazy" allowfullscreen></iframe>"#,
+            ),
+            (
+                r#"<iframe src="https://codepen.io/u-1/embed/pen?default-tab=result"></iframe>"#,
+                r#"<iframe src="https://codepen.io/u-1/embed/pen?default-tab=result"></iframe>"#,
+            ),
+            (
+                r#"<iframe src="https://evil.example/embed/x"><b>x</b></iframe>after"#,
+                r#"after"#,
+            ),
+            (r#"<iframe title="t"></iframe>after"#, r#"after"#),
+            (r#"<iframe src="https://evil.example"/>after"#, r#"after"#),
+            (
+                r#"<button onclick="x" type="submit">b</button><ol start="3"><li>i</li></ol>"#,
+                r#"<button type="button">b</button><ol start="3"><li>i</li></ol>"#,
+            ),
+            (
+                r#"<table><tr><td align=left colspan=2>c</td><th rowspan='2'>h</th></tr></table>"#,
+                r#"<table><tr><td align="left" colspan="2">c</td><th rowspan="2">h</th></tr></table>"#,
+            ),
+            (
+                r#"<details open><summary>s</summary>d</details>"#,
+                r#"<details open><summary>s</summary>d</details>"#,
+            ),
+            (
+                r#"<span style="color: red; position: fixed">s</span><span style="position: relative">r</span><span style="nocolon">n</span>"#,
+                r#"<span>s</span><span style="position: relative">r</span><span>n</span>"#,
+            ),
+            (
+                r#"<div id="mdrs-ok.1" role="note">a</div><div id="bad" role="No Way">b</div>"#,
+                r#"<div id="mdrs-ok.1" role="note">a</div><div>b</div>"#,
+            ),
+            (
+                r#"<div class="katex katex-html hljs-keyword bi bi-github fixed absolute z-10 top-0 -inset-x-2 left-auto mdrs-x foo">c</div>"#,
+                r#"<div class="katex katex-html hljs-keyword bi bi-github mdrs-x foo">c</div>"#,
+            ),
+            ("<a href=\"java\u{e000}script:x\">l</a>", r#"<a>l</a>"#),
+            (r#"<!-- c --><!doctype html><?xml x?>t"#, r#"t"#),
+            (
+                r#"<script>alert(1)</script><style>p{}</style><plaintext>rest"#,
+                r#""#,
+            ),
+            (
+                r#"<svg viewBox="0 0 1 1"><path d="M0"/><circle cx="1" cy="1" r="1"></circle></svg><br/><span/>x"#,
+                r#"<svg viewBox="0 0 1 1"><path d="M0"/><circle cx="1" cy="1" r="1"/></svg><br><span></span>x"#,
+            ),
+            (r#"</>x</ p>y"#, r#"&lt;/>x&lt;/ p>y"#),
+            (
+                r#"<div><script>a<script>b</script>c</script></div>d"#,
+                r#"<div>c</div>d"#,
+            ),
+            (
+                r#"<p title=x=y data-x=`y`>p</p><p title=>q</p>"#,
+                r#"&lt;p title=x=y data-x=`y`>p&lt;p title=>q"#,
+            ),
+            (
+                r#"<a href="&#106;avascript:x">a</a><a href="&#x6A;avascript:x">b</a>"#,
+                r#"<a>a</a><a>b</a>"#,
+            ),
+            (
+                r#"<span title="a &amp; &#x41; &#65; &AMP; &bogus; & &#x1234567; &#12345678; &; &1x; &#xZZ; &#;">t</span>"#,
+                r#"<span title="a &amp; A A &amp; &amp;bogus; &amp; &amp;#x1234567; &amp;#12345678; &amp;; &amp;1x; &amp;#xZZ; &amp;#;">t</span>"#,
+            ),
+            (
+                r#"<div class="mdrs hljs katex- language-c++ bi- mdrs-x- mdrs-ok">c</div>"#,
+                r#"<div class="mdrs hljs language-c++ mdrs-ok">c</div>"#,
+            ),
+            (
+                r#"<img src="javascript:x" alt="a"><img alt= src="https://e.example/a.png">"#,
+                r#"<img alt="a">&lt;img alt= src="https://e.example/a.png">"#,
+            ),
+            (
+                "<script>a</scriptx>b</script >c<script/>d<style>p</style >e",
+                "cde",
+            ),
+            (
+                r#"<img src="mailto:a@b.c" alt="m"><i class="bi-github bi-Bad">i</i>"#,
+                r#"<img alt="m"><i class="bi-github">i</i>"#,
+            ),
+            ("<style>a</stylex>b</style>c<script>never closed", "c"),
+        ] {
+            assert_eq!(sanitize_html(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn checks_katex_and_hljs_class_suffixes() {
+        assert!(class_token_allowed("hljs-keyword"));
+        assert!(class_token_allowed("katex-html"));
+        assert!(!class_token_allowed("katex-a!b"));
     }
 }
