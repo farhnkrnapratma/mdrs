@@ -9,6 +9,7 @@ mod containers;
 mod define;
 mod details;
 mod diagrams;
+mod footnotes;
 mod markdown;
 mod sanitize;
 

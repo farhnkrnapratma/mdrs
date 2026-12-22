@@ -424,10 +424,10 @@ pub(crate) fn render_markdown_fragment(markdown: &str, options: &ResolvedOptions
     let mut output = String::new();
     html::push_html(
         &mut output,
-        crate::blocks::map_blocks(crate::inline::map_inline(
+        crate::blocks::map_blocks(crate::footnotes::map_footnotes(crate::inline::map_inline(
             pulldown_cmark::TextMergeStream::new(parser),
             options,
-        ))
+        )))
         .into_iter(),
     );
     output
@@ -567,24 +567,25 @@ fn restore_code_block(html: &str, language: &str, _class_name: &str) -> String {
         remaining = &remaining[body_end + "</code></pre>".len()..];
     }
 
-    fn encode_uri_component(value: &str) -> String {
-        let mut output = String::with_capacity(value.len());
-        for byte in value.bytes() {
-            if byte.is_ascii_alphanumeric()
-                || matches!(
-                    byte,
-                    b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
-                )
-            {
-                output.push(byte as char);
-            } else {
-                output.push('%');
-                write!(output, "{byte:02X}").unwrap();
-            }
-        }
-        output
-    }
     output.push_str(remaining);
+    output
+}
+
+pub(crate) fn encode_uri_component(value: &str) -> String {
+    let mut output = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
+            )
+        {
+            output.push(byte as char);
+        } else {
+            output.push('%');
+            write!(output, "{byte:02X}").unwrap();
+        }
+    }
     output
 }
 
