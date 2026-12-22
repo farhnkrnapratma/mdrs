@@ -65,6 +65,18 @@ const HTML_TAGS: &[&str] = &[
 const SVG_SHAPES: &[&str] = &[
     "path", "circle", "rect", "line", "ellipse", "polyline", "polygon",
 ];
+/// Elements pelers diagrams use besides the shapes; allowed only inside an open `<svg>`.
+const SVG_CONTAINERS: &[&str] = &[
+    "defs",
+    "desc",
+    "g",
+    "image",
+    "lineargradient",
+    "stop",
+    "text",
+    "title",
+    "tspan",
+];
 const MATH_TAGS: &[&str] = &[
     "annotation",
     "math",
@@ -122,25 +134,43 @@ const GLOBAL_ATTRS: &[&str] = &[
     "aria-describedby",
 ];
 const SVG_ATTRS: &[&str] = &[
+    "aria-labelledby",
+    "aria-roledescription",
     "cx",
     "cy",
     "d",
+    "data-icon",
+    "data-id",
     "fill",
+    "fill-opacity",
+    "font-family",
+    "font-size",
+    "font-style",
+    "font-weight",
+    "gradientunits",
     "height",
+    "offset",
+    "opacity",
     "points",
     "preserveaspectratio",
     "r",
     "rx",
     "ry",
+    "stop-color",
     "stroke",
+    "stroke-dasharray",
     "stroke-linecap",
     "stroke-linejoin",
     "stroke-width",
+    "style",
+    "text-anchor",
+    "transform",
     "viewbox",
     "width",
     "x",
     "x1",
     "x2",
+    "xml:space",
     "xmlns",
     "y",
     "y1",
@@ -239,6 +269,7 @@ fn tag_attrs(tag: &str) -> &'static [&'static str] {
         "td" | "th" => &["align", "colspan", "rowspan"],
         "details" => &["open"],
         "span" => &["style"],
+        "image" => &["href"],
         "time" => &["datetime"],
         _ => &[],
     }
@@ -409,6 +440,16 @@ fn safe_class(value: &str, in_katex: bool) -> String {
     out
 }
 
+/// Space-separated lowercase tokens, as in `role="graphics-document document"`.
+fn is_token_list(value: &str) -> bool {
+    value.split(' ').all(|token| {
+        !token.is_empty()
+            && token
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+    })
+}
+
 fn is_katex_root(value: &str) -> bool {
     value
         .split_whitespace()
@@ -454,6 +495,77 @@ fn style_declaration_allowed(part: &str) -> bool {
         && value
             .chars()
             .all(|ch| is_word(ch) || ch.is_whitespace() || "-+.#%(),".contains(ch))
+}
+
+/// Every `url(…)` in the value points at an element of the document (`#mdrs-…`).
+fn local_references_only(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    lower.match_indices("url(").all(|(start, _)| {
+        lower[start + 4..]
+            .split_once(')')
+            .and_then(|(target, _)| target.strip_prefix('#'))
+            .is_some_and(id_allowed)
+    })
+}
+
+/// A declaration pelers puts on its SVG: custom properties and a few presentation properties,
+/// with plain values and `var()` only.
+fn svg_style_declaration_allowed(part: &str) -> bool {
+    let Some((property, value)) = part.split_once(':') else {
+        return false;
+    };
+    let custom = |prefix: &str| {
+        property.strip_prefix(prefix).is_some_and(|rest| {
+            !rest.is_empty()
+                && rest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        })
+    };
+    let property_ok = custom("--_")
+        || custom("--pelers-")
+        || matches!(
+            property,
+            "color"
+                | "direction"
+                | "fill"
+                | "fill-opacity"
+                | "font"
+                | "font-family"
+                | "font-style"
+                | "font-weight"
+                | "height"
+                | "letter-spacing"
+                | "max-width"
+                | "opacity"
+                | "rx"
+                | "stroke"
+                | "stroke-dasharray"
+                | "stroke-dashoffset"
+                | "stroke-width"
+                | "text-transform"
+                | "word-spacing"
+        );
+    let lower = value.to_ascii_lowercase();
+    property_ok
+        && !value.is_empty()
+        && !lower.contains("url(")
+        && !lower.contains("expression")
+        && value
+            .chars()
+            .all(|ch| is_word(ch) || ch == ' ' || "-+.#%(),".contains(ch))
+}
+
+fn safe_svg_style(value: &str) -> String {
+    let declarations: Vec<&str> = value.split(';').filter(|part| !part.is_empty()).collect();
+    if declarations
+        .iter()
+        .all(|part| svg_style_declaration_allowed(part))
+    {
+        declarations.join(";")
+    } else {
+        String::new()
+    }
 }
 
 fn safe_style(value: &str) -> String {
@@ -508,7 +620,7 @@ fn allowed_attr(tag: &str, name: &str) -> bool {
     if tag_attrs(tag).contains(&name) {
         return true;
     }
-    if tag == "svg" || SVG_SHAPES.contains(&tag) {
+    if is_svg_tag(tag) {
         return SVG_ATTRS.binary_search(&name).is_ok();
     }
     MATH_TAGS.binary_search(&tag).is_ok() && MATH_ATTRS.binary_search(&name).is_ok()
@@ -572,7 +684,10 @@ struct Cleaned {
 fn clean_attrs(tag: &str, source: &str, in_katex: bool, out: &mut String) -> Cleaned {
     let mut seen: Vec<Cow<'_, str>> = Vec::new();
     let mut katex = in_katex;
-    let mut target = false;
+    let opens_new_tab = parse_attrs(source).iter().any(|(name, value)| {
+        name.eq_ignore_ascii_case("target")
+            && value.is_some_and(|value| decode_entities(value) == "_blank")
+    });
     for (name, value) in parse_attrs(source) {
         let name = if name.bytes().any(|byte| byte.is_ascii_uppercase()) {
             Cow::Owned(name.to_ascii_lowercase())
@@ -591,7 +706,7 @@ fn clean_attrs(tag: &str, source: &str, in_katex: bool, out: &mut String) -> Cle
             let Some(url) = sanitize_url(&raw) else {
                 continue;
             };
-            if name == "src" && tag != "iframe" && !is_media_url(url) {
+            if (tag == "image" || (name == "src" && tag != "iframe")) && !is_media_url(url) {
                 continue;
             }
             if tag == "iframe" && !embed_src_allowed(url) {
@@ -600,12 +715,17 @@ fn clean_attrs(tag: &str, source: &str, in_katex: bool, out: &mut String) -> Cle
             push_attr(out, &name, url);
         } else if name == "class" {
             katex = katex || is_katex_root(&raw);
-            let value = safe_class(&raw, katex);
+            // Diagram classes (`pelers-*`, Mermaid `classDef` names) follow the KaTeX rule.
+            let value = safe_class(&raw, katex || is_svg_tag(tag));
             if !value.is_empty() {
                 push_attr(out, "class", &value);
             }
         } else if name == "style" {
-            let value = safe_style(&raw);
+            let value = if is_svg_tag(tag) {
+                safe_svg_style(&raw)
+            } else {
+                safe_style(&raw)
+            };
             if !value.is_empty() {
                 push_attr(out, "style", &value);
             }
@@ -614,24 +734,28 @@ fn clean_attrs(tag: &str, source: &str, in_katex: bool, out: &mut String) -> Cle
                 push_attr(out, "id", &raw);
             }
         } else if name == "target" {
-            target = target || raw == "_blank";
         } else if name == "rel" {
+            // `target="_blank"` links get `rel="noopener noreferrer"` below instead.
+            if !opens_new_tab
+                && is_token_list(&raw)
+                && raw
+                    .split(' ')
+                    .all(|token| matches!(token, "noopener" | "noreferrer" | "nofollow" | "ugc"))
+            {
+                push_attr(out, "rel", &raw);
+            }
         } else if name == "type" && tag == "button" {
             out.push_str(" type=\"button\"");
         } else if name == "role" {
-            if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_lowercase()) {
+            if is_token_list(&raw) {
                 push_attr(out, "role", &raw);
             }
+        } else if is_svg_tag(tag) && !local_references_only(&raw) {
         } else {
-            let canonical = match name.as_ref() {
-                "viewbox" => "viewBox",
-                "preserveaspectratio" => "preserveAspectRatio",
-                other => other,
-            };
-            push_attr(out, canonical, &raw);
+            push_attr(out, svg_case(&name), &raw);
         }
     }
-    if tag == "a" && target {
+    if tag == "a" && opens_new_tab {
         out.push_str(" target=\"_blank\" rel=\"noopener noreferrer\"");
     }
     if tag == "iframe" && !seen.iter().any(|name| name == "src") {
@@ -731,11 +855,27 @@ fn skip_element(html: &str, index: usize, tag: &str) -> usize {
     html.len()
 }
 
-fn is_allowed_tag(tag: &str) -> bool {
+fn is_svg_tag(tag: &str) -> bool {
+    tag == "svg" || SVG_SHAPES.contains(&tag) || SVG_CONTAINERS.contains(&tag)
+}
+
+fn is_allowed_tag(tag: &str, in_svg: bool) -> bool {
     HTML_TAGS.binary_search(&tag).is_ok()
         || tag == "svg"
         || SVG_SHAPES.contains(&tag)
+        || (in_svg && SVG_CONTAINERS.contains(&tag))
         || MATH_TAGS.binary_search(&tag).is_ok()
+}
+
+/// The SVG spelling of a lowercased element or attribute name.
+fn svg_case(name: &str) -> &str {
+    match name {
+        "viewbox" => "viewBox",
+        "preserveaspectratio" => "preserveAspectRatio",
+        "lineargradient" => "linearGradient",
+        "gradientunits" => "gradientUnits",
+        other => other,
+    }
 }
 
 pub(crate) fn sanitize_html(html: &str) -> String {
@@ -765,7 +905,7 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             if let Some(position) = open.iter().rposition(|(name, _)| *name == tag) {
                 while open.len() > position {
                     let (name, _) = open.pop().expect("open element");
-                    let _ = write!(out, "</{name}>");
+                    let _ = write!(out, "</{}>", svg_case(&name));
                 }
             }
             continue;
@@ -776,7 +916,8 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             continue;
         };
         index += used;
-        if DROP_WITH_CONTENT.contains(&tag.as_str()) {
+        let in_svg = open.iter().any(|(name, _)| name == "svg");
+        if DROP_WITH_CONTENT.contains(&tag.as_str()) && !(in_svg && tag == "title") {
             if tag == "plaintext" {
                 index = html.len();
             } else if !self_closing {
@@ -784,13 +925,13 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             }
             continue;
         }
-        if !is_allowed_tag(&tag) {
+        if !is_allowed_tag(&tag, in_svg) {
             continue;
         }
         let in_katex = open.last().is_some_and(|(_, katex)| *katex);
         let mark = out.len();
         out.push('<');
-        out.push_str(&tag);
+        out.push_str(svg_case(&tag));
         let cleaned = clean_attrs(&tag, &attrs, in_katex, &mut out);
         if cleaned.drop {
             out.truncate(mark);
@@ -799,13 +940,13 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             }
             continue;
         }
-        if SVG_SHAPES.contains(&tag.as_str()) {
+        if SVG_SHAPES.contains(&tag.as_str()) || matches!(tag.as_str(), "stop" | "image") {
             out.push_str("/>");
         } else if HTML_VOID.contains(&tag.as_str()) {
             out.push('>');
         } else if self_closing {
             out.push_str("></");
-            out.push_str(&tag);
+            out.push_str(svg_case(&tag));
             out.push('>');
         } else {
             out.push('>');
@@ -813,7 +954,7 @@ pub(crate) fn sanitize_html(html: &str) -> String {
         }
     }
     while let Some((name, _)) = open.pop() {
-        let _ = write!(out, "</{name}>");
+        let _ = write!(out, "</{}>", svg_case(&name));
     }
     out
 }
@@ -1037,5 +1178,51 @@ mod tests {
         assert!(class_token_allowed("hljs-keyword"));
         assert!(class_token_allowed("katex-html"));
         assert!(!class_token_allowed("katex-a!b"));
+    }
+
+    #[test]
+    fn keeps_diagram_svg_unchanged() {
+        let svg = concat!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" class="pelers pelers-gitGraph" role="graphics-document document" aria-roledescription="flowchart" viewBox="0 0 2 2" style="max-width:100%;--_bg:var(--pelers-bg,#fff);font-family:var(--pelers-font,sans-serif)">"#,
+            r#"<title id="mdrs-diagram-1-title">T</title><desc id="mdrs-diagram-1-desc">D</desc>"#,
+            r##"<defs><linearGradient id="mdrs-diagram-1-g" gradientUnits="userSpaceOnUse" x1="0" x2="1"><stop offset="0" stop-color="#fff"/></linearGradient></defs>"##,
+            r#"<g class="pelers-node urgent" data-id="A&amp;&#39;s" transform="translate(1,2)" font-size="12"><rect width="1" height="1" style="rx:var(--_r);fill:#f96"/>"#,
+            r#"<path d="M0" fill="url(#mdrs-diagram-1-g)" stroke-dasharray="5 5"/><text x="1" y="2" text-anchor="middle" xml:space="preserve"><tspan x="1" font-weight="bold">a</tspan></text>"#,
+            r#"<image href="https://example.com/i.png" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/><a href="https://x.test" rel="noopener">l</a></g></svg>"#,
+        );
+        assert_eq!(sanitize_html(svg), svg);
+    }
+
+    #[test]
+    fn strips_unsafe_diagram_markup() {
+        for (input, expected) in [
+            (
+                r#"<svg><g class="fixed z-10 ok" fill="url(https://x.test/a)" style="fill:url(#mdrs-a)"><text style="width:expression(1)">t</text></g></svg>"#,
+                r#"<svg><g class="ok"><text>t</text></g></svg>"#,
+            ),
+            (
+                r#"<svg><g stroke="url(#evil)" style="--_A:1"/><g fill="url(#mdrs-a" style="fill:red!important"/><g style="nocolon"/><g style="fill:"/></svg>"#,
+                "<svg><g></g><g></g><g></g><g></g></svg>",
+            ),
+            (
+                r#"<svg><image href="javascript:alert(1)"/><image href="data:image/png;base64,x"/><title>t</title></svg>"#,
+                "<svg><image/><image/><title>t</title></svg>",
+            ),
+            ("<g>x</g><text>y</text><title>t</title>z", "xyz"),
+            (
+                r#"<span style="fill:red" class="pelers-x">s</span>"#,
+                "<span>s</span>",
+            ),
+            (
+                r#"<a href="https://x.test" target="_blank" rel="nofollow">a</a><a href="https://x.test" rel="opener">b</a><a href="https://x.test" rel="nofollow  ugc">c</a><a href="https://x.test" rel="nofollow ugc">d</a>"#,
+                r#"<a href="https://x.test" target="_blank" rel="noopener noreferrer">a</a><a href="https://x.test">b</a><a href="https://x.test">c</a><a href="https://x.test" rel="nofollow ugc">d</a>"#,
+            ),
+            (
+                r#"<p role="Graphics">r</p><p role="note">n</p>"#,
+                r#"<p>r</p><p role="note">n</p>"#,
+            ),
+        ] {
+            assert_eq!(sanitize_html(input), expected, "{input}");
+        }
     }
 }
