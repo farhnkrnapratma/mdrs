@@ -16,6 +16,14 @@ claude mcp add mdrs -- bunx @mdrs/mcp
 
 Other clients take the same command (`npx -y @mdrs/mcp` works too) in their MCP server configuration.
 
+A hosted copy speaks Streamable HTTP at `https://mcp.fkp.my.id/mdrs`:
+
+```sh
+claude mcp add --transport http mdrs https://mcp.fkp.my.id/mdrs
+```
+
+It runs `src/worker.ts` on Cloudflare Workers; `cf deploy` from this folder publishes it.
+
 ## Tools
 
 | Tool | Does |

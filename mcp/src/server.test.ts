@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import * as renderer from '@mdrs/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createServer, SECTIONS } from './server.ts';
@@ -6,7 +7,7 @@ import { createServer, SECTIONS } from './server.ts';
 async function connect() {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test', version: '0.0.0' });
-    await Promise.all([createServer().connect(serverSide), client.connect(clientSide)]);
+    await Promise.all([createServer(renderer).connect(serverSide), client.connect(clientSide)]);
     return client;
 }
 

@@ -116,7 +116,7 @@ The Rust renderer is a port of the TypeScript engine described in the syntax gui
 ## AI assistants
 
 - **Skill:** `bunx skills@latest add farhnkrnapratma/mdrs` installs the `mdrs` agent skill ([`skills/mdrs`](skills/mdrs/SKILL.md)), which teaches the syntax and what this renderer supports.
-- **MCP server:** `bunx @mdrs/mcp` runs a stdio [MCP](https://modelcontextprotocol.io) server with `check`, `render`, `syntax` and `directive` tools ([`mcp`](mcp/README.md)). In Claude Code: `claude mcp add mdrs -- bunx @mdrs/mcp`.
+- **MCP server:** `bunx @mdrs/mcp` runs a stdio [MCP](https://modelcontextprotocol.io) server with `check`, `render`, `syntax` and `directive` tools ([`mcp`](mcp/README.md)). In Claude Code: `claude mcp add mdrs -- bunx @mdrs/mcp`, or the hosted copy with `claude mcp add --transport http mdrs https://mcp.fkp.my.id/mdrs`.
 
 ## Contributing
 

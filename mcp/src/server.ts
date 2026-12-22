@@ -1,4 +1,4 @@
-import { prepareMarkdownPage, prepareMarkdownPageWithData } from '@mdrs/core';
+import type { PreparedMarkdownPage } from '@mdrs/core';
 import { analyze, DIRECTIVES, directiveSpec } from '@mdrs/language-server';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -6,6 +6,11 @@ import syntax from '../../skills/mdrs/references/syntax.md' with { type: 'text' 
 import pkg from '../package.json' with { type: 'json' };
 
 const MAX_INPUT = 500_000;
+
+export interface Renderer {
+    prepareMarkdownPage(markdown: string): PreparedMarkdownPage;
+    prepareMarkdownPageWithData(markdown: string, dataJson: string): PreparedMarkdownPage;
+}
 const SEVERITY = ['', 'error', 'warning', 'information', 'hint'];
 
 export const SECTIONS = new Map(
@@ -29,7 +34,7 @@ export function checkDocument(markdown: string) {
     }));
 }
 
-export function createServer() {
+export function createServer(renderer: Renderer) {
     const server = new McpServer(
         { name: 'mdrs', version: pkg.version },
         {
@@ -78,8 +83,8 @@ export function createServer() {
         ({ markdown, data }) => {
             try {
                 const page = data
-                    ? prepareMarkdownPageWithData(markdown, JSON.stringify(data))
-                    : prepareMarkdownPage(markdown);
+                    ? renderer.prepareMarkdownPageWithData(markdown, JSON.stringify(data))
+                    : renderer.prepareMarkdownPage(markdown);
                 return {
                     ...text(page.html),
                     structuredContent: { html: page.html, headings: page.headings }
