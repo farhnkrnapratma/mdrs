@@ -411,6 +411,14 @@ ${literal}
     }
 
     #[test]
+    fn keeps_bracketed_quote_markers_as_text() {
+        let html = render_markdown("> [!NOTE]\n> hello\n").unwrap();
+        assert!(html.contains("<blockquote>"));
+        assert!(html.contains("[!NOTE]"));
+        assert!(!html.contains("mdrs-alert"));
+    }
+
+    #[test]
     fn renders_task_states_after_a_warning_callout() {
         let html =
             render_markdown(":::warning\nCareful.\n:::\n\n- [x] Done\n- [*] Active\n- [?] Asked\n")
