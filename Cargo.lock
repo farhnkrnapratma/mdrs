@@ -911,9 +911,9 @@ dependencies = [
 
 [[package]]
 name = "pelers"
-version = "1.0.0-alpha4"
+version = "0.1.0-alpha.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f487bc0c54ce75e94f4eb4c4cf4687407fed13513218b76941f3a16768fbce52"
+checksum = "68a45fed8a191fa6a5460d782b26a6a277a7ccf02ab723e92e88b5d1fc4ada41"
 dependencies = [
  "jiff",
  "js-sys",
