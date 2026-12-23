@@ -35,6 +35,7 @@ rmSync(out, { recursive: true, force: true });
 const modules = [
   { name: "mdrs", features: "wasm" },
   { name: "mdrs_sanitize", features: "wasm-sanitize" },
+  { name: "mdrs_language", features: "wasm-language" },
 ];
 
 for (const { name, features } of modules) {

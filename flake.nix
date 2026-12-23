@@ -1,5 +1,5 @@
 {
-  description = "mdrs: development shell";
+  description = "mdrs: the MDRS language server and development shell";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -35,6 +35,11 @@
       );
     in
     {
+      packages = forAllSystems (pkgs: rec {
+        mdrs-language-server = pkgs.callPackage ./package.nix { src = self; };
+        default = mdrs-language-server;
+      });
+
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [

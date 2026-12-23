@@ -33,6 +33,10 @@ mod api_oracle_tests;
 mod headings;
 mod icons;
 mod inline;
+#[cfg(feature = "language")]
+pub mod language;
+#[cfg(feature = "wasm-language")]
+mod language_bindings;
 #[cfg(test)]
 mod oracle_tests;
 /// The file extension used by MDRS documents, without the leading dot.

@@ -1,0 +1,55 @@
+{
+  "name": "@mdrs/cli",
+  "version": "1.0.0-alpha6",
+  "description": "Command-line tools for MDRS (Markdown Rich Syntax): the mdrs-language-server binary for editors.",
+  "license": "MIT OR Apache-2.0",
+  "author": "Farhan Kurnia Pratama",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farhnkrnapratma/mdrs.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md",
+  "bugs": {
+    "url": "https://github.com/farhnkrnapratma/mdrs/issues"
+  },
+  "keywords": [
+    "mdrs",
+    "markdown",
+    "lsp",
+    "language-server"
+  ],
+  "type": "module",
+  "bin": {
+    "mdrs-language-server": "dist/mdrs-language-server.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "bun run build && bun test",
+    "prepack": "bun run build && cp ../LICENSE-MIT ../LICENSE-APACHE ."
+  },
+  "optionalDependencies": {
+    "@mdrs/cli-darwin-arm64": "1.0.0-alpha6",
+    "@mdrs/cli-darwin-x64": "1.0.0-alpha6",
+    "@mdrs/cli-linux-arm64": "1.0.0-alpha6",
+    "@mdrs/cli-linux-x64": "1.0.0-alpha6",
+    "@mdrs/cli-win32-arm64": "1.0.0-alpha6",
+    "@mdrs/cli-win32-x64": "1.0.0-alpha6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

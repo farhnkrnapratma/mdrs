@@ -1,19 +1,19 @@
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Segment {
+pub(crate) enum Segment {
     Prop(String),
     Index(f64),
     Key(String),
 }
 
 #[derive(Debug, PartialEq)]
-pub(super) enum Part {
+pub(crate) enum Part {
     Text(String),
     Variable(String),
     Expression(Expr),
 }
 
 #[derive(Debug, PartialEq)]
-pub(super) enum Expr {
+pub(crate) enum Expr {
     Number(f64),
     Str(String),
     Bool(bool),

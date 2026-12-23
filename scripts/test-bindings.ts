@@ -70,7 +70,7 @@ for (const name of [
   );
 }
 
-for (const feature of ["napi", "wasm", "wasm-sanitize"]) {
+for (const feature of ["napi", "wasm", "wasm-sanitize", "language", "wasm-language"]) {
   const result = spawnSync(
     "cargo",
     ["check", "--locked", "--offline", "--features", feature],
