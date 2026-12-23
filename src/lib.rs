@@ -15,13 +15,13 @@ pub use frontmatter::{Frontmatter, ImportedPost, extract_frontmatter, import_pos
 pub use plain_text::{decode_html_entities, markdown_to_plain_text};
 mod diagrams;
 mod footnotes;
+mod literal;
 mod markdown;
 mod math;
 mod placeholders;
 mod references;
 mod sanitize;
 mod steps;
-mod verbatim;
 
 #[cfg(any(feature = "napi", feature = "wasm"))]
 mod bindings;
@@ -39,6 +39,8 @@ pub mod language;
 mod language_bindings;
 #[cfg(test)]
 mod oracle_tests;
+#[cfg(test)]
+mod scaling_tests;
 /// The file extension used by MDRS documents, without the leading dot.
 pub const FILE_EXTENSION: &str = "mdrs";
 
@@ -173,7 +175,7 @@ fn unsafe_html(
     let (source, start) = document_body(markdown);
     let definitions = define::definitions(&source[start..], &fetcher);
     let mut blocks = placeholders::Store::default();
-    let text = verbatim::extract(&definitions.body, &mut blocks);
+    let text = literal::extract(&definitions.body, &mut blocks);
     let text =
         define::resolve_conditionals(&text, &definitions.scope, &fetcher, definitions.interpolate);
     let mut tokens = placeholders::Store::default();
@@ -188,7 +190,7 @@ fn unsafe_html(
         markdown::render(&text, &markdown::ResolvedOptions::new(options), &resolve)?;
     check_rendered_output_size(&html)?;
     let html = references::place(&markdown::restore_extensions(&html), marker.as_deref());
-    let html = verbatim::restore(&html, &blocks);
+    let html = literal::restore(&html, &blocks);
     check_rendered_output_size(&html)?;
     Ok(html)
 }
@@ -255,7 +257,7 @@ fn resolve(markdown: &str, fetcher: &define::DocumentFetcher<'_>) -> String {
         definitions.body = skip_blank_lines(&definitions.body).to_owned();
     }
     let mut blocks = placeholders::Store::default();
-    let text = verbatim::protect(&definitions.body, &mut blocks);
+    let text = literal::protect(&definitions.body, &mut blocks);
     let mut text =
         define::resolve_conditionals(&text, &definitions.scope, fetcher, definitions.interpolate);
     if definitions.interpolate {
@@ -598,7 +600,7 @@ See the source[^spec].
     }
 
     #[test]
-    fn renders_extended_tasks_icons_and_verbatim_source() {
+    fn renders_extended_tasks_icons_and_literal_source() {
         let source = r#"- [*] In progress
 - [/] Failed
 
@@ -606,7 +608,7 @@ See the source[^spec].
 Keep this source visible: ${not_interpolated}
 :::
 
-::::verbatim
+::::literal
 :::tip
 ${literal}
 :::
@@ -782,10 +784,10 @@ ${literal}
 
     #[test]
     fn resolves_definitions() {
-        let source = "---\nt: 1\n---\n:::define\nname: 'MDRS'\ncount: get('https://api.example/author', '.posts')\n:::\n\n \n${name} ${count}\n:::verbatim\n${name}\n:::";
+        let source = "---\nt: 1\n---\n:::define\nname: 'MDRS'\ncount: get('https://api.example/author', '.posts')\n:::\n\n \n${name} ${count}\n:::literal\n${name}\n:::";
         assert_eq!(
             resolve_defines_with_fetcher(source, &data).unwrap(),
-            "---\nt: 1\n---\nMDRS 2\n:::verbatim\n${name}\n:::"
+            "---\nt: 1\n---\nMDRS 2\n:::literal\n${name}\n:::"
         );
         assert_eq!(
             resolve_defines(":::define\nn: get('https://api.example/author', '.posts')\n:::\n${n}").unwrap(),
@@ -803,9 +805,21 @@ ${literal}
     }
 
     #[test]
-    fn interpolates_inside_math_and_restores_verbatim() {
+    fn renders_the_retired_verbatim_name_as_plain_text() {
+        assert_eq!(
+            render_markdown(":::verbatim\n<b>${x}</b>\n:::").unwrap(),
+            "<p>:::verbatim\n<b>${x}</b>\n:::</p>\n"
+        );
+        assert_eq!(
+            render_markdown(":::literal\n<b>${x}</b>\n:::").unwrap(),
+            "<pre>&lt;b&gt;${x}&lt;/b&gt;</pre>\n"
+        );
+    }
+
+    #[test]
+    fn interpolates_inside_math_and_restores_literal() {
         let html =
-            render_markdown(":::define\nn: 2\n:::\n\n$$x^${n}$$\n\n:::verbatim\n<b>\n:::").unwrap();
+            render_markdown(":::define\nn: 2\n:::\n\n$$x^${n}$$\n\n:::literal\n<b>\n:::").unwrap();
         assert!(html.contains("katex"), "{html}");
         assert!(!html.contains("INTERPOLATION"), "{html}");
         assert!(html.contains("<pre>&lt;b&gt;</pre>"), "{html}");

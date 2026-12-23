@@ -61,7 +61,7 @@ Any **Markdown**, including other directives.
 | `:::references` | `:::` | none, and no attributes allowed |
 | `:::define` | `:::` | none |
 | `:::if` / `:::elif` / `:::else` | `:::endif` | a condition after `if` and `elif` |
-| `:::verbatim` | same number of colons | none |
+| `:::literal` | same number of colons | none |
 
 ## Callouts
 
@@ -329,7 +329,7 @@ Written by **${author}**.
 - `url`: `https://`, no credentials, public host (no localhost, private or link-local ranges, no IP literals). The response must be 2xx, JSON, ≤ 256 KB, within 5 seconds; redirects are not followed; no cookies are sent.
 - `path`: jq-style, starting with `.`: `.name`, `.profile.name`, `.items[0].title`, `.["odd-key"]`.
 - The value must be a string, number or boolean. Each URL is fetched once per render; at most 10 distinct URLs per document.
-- In `@mdrs/core` 0.1.0-alpha.8 and the `mdrs` crate, `get()` is answered by the caller's fetcher or a map of responses; the renderer never fetches on its own.
+- In `@mdrs/core` 0.1.0-alpha.9 and the `mdrs` crate, `get()` is answered by the caller's fetcher or a map of responses; the renderer never fetches on its own.
 
 ## Escaping
 
@@ -337,16 +337,16 @@ Written by **${author}**.
 | --- | --- |
 | Markdown punctuation | a backslash: `\*` |
 | `$$` | `\$$` |
-| `${name}`, `${if x}` | nothing without `:::define`; otherwise `\${name}`, a code span or fence, or `:::verbatim` |
-| A directive | a code span or fence, or `:::verbatim` |
+| `${name}`, `${if x}` | nothing without `:::define`; otherwise `\${name}`, a code span or fence, or `:::literal` |
+| A directive | a code span or fence, or `:::literal` |
 | A fence inside an example | a longer outer fence (four backticks around three) |
 
 ```mdrs
-::::verbatim
+::::literal
 :::note
 A callout shown as source.
 :::
 ::::
 ```
 
-`:::verbatim` outputs its body as escaped preformatted text and ends at the first line with the same number of colons as its opening, so open with four colons to show a complete directive.
+`:::literal` outputs its body as escaped preformatted text and ends at the first line with the same number of colons as its opening, so open with four colons to show a complete directive.

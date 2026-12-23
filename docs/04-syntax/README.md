@@ -80,7 +80,7 @@ The docs start with the Markdown you already know, then cover what MDRS adds.
 | [Variables](02-extensions/13-variables.md) | `:::define`, strings, expressions, the ternary and `${…}` |
 | [Live data](02-extensions/14-live-data.md) | `get(url, path)`: one value from a JSON API in any expression |
 | [Conditionals](02-extensions/16-conditionals.md) | `:::if` blocks and inline `${if}` |
-| [Escaping](02-extensions/15-escaping.md) | Writing MDRS syntax literally, `\${`, `:::verbatim` |
+| [Escaping](02-extensions/15-escaping.md) | Writing MDRS syntax literally, `\${`, `:::literal` |
 
 ### Part 3: reference
 

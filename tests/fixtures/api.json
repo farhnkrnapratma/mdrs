@@ -2210,7 +2210,7 @@
    }
   },
   {
-   "source": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
+   "source": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
    "plainText": "${notavariable} not math not bold",
    "live": false,
    "validate": [],
@@ -2220,7 +2220,7 @@
     "error": null
    },
    "imported": {
-    "body": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
+    "body": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
     "ignored": []
    },
    "page": {
@@ -2233,11 +2233,11 @@
     "ok": "<pre>${not_a_variable} $$not math$$ &lt;b&gt;not bold&lt;/b&gt;</pre>\n"
    },
    "resolved": {
-    "ok": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::"
+    "ok": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::"
    }
   },
   {
-   "source": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::",
+   "source": "::::literal\n:::note\nA callout shown as source.\n:::\n::::",
    "plainText": "A callout shown as source.",
    "live": false,
    "validate": [],
@@ -2247,7 +2247,7 @@
     "error": null
    },
    "imported": {
-    "body": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::",
+    "body": "::::literal\n:::note\nA callout shown as source.\n:::\n::::",
     "ignored": []
    },
    "page": {
@@ -2260,7 +2260,7 @@
     "ok": "<pre>:::note\nA callout shown as source.\n:::</pre>\n"
    },
    "resolved": {
-    "ok": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::"
+    "ok": "::::literal\n:::note\nA callout shown as source.\n:::\n::::"
    }
   },
   {
@@ -6696,12 +6696,12 @@
    "text": "Write `${name}` to insert a variable and `$$x^2$$` for math.\n"
   },
   {
-   "source": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
-   "text": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::"
+   "source": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
+   "text": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::"
   },
   {
-   "source": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::",
-   "text": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::"
+   "source": "::::literal\n:::note\nA callout shown as source.\n:::\n::::",
+   "text": "::::literal\n:::note\nA callout shown as source.\n:::\n::::"
   },
   {
    "source": ":::define\nname: \"MDRS\"\n:::\n\nWrite \\${name} to get ${name}, and \\${if flag} stays as written.",
@@ -7674,12 +7674,12 @@
    "html": "Write `${name}` to insert a variable and `$$x^2$$` for math.\n"
   },
   {
-   "source": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
-   "html": ":::verbatim\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::"
+   "source": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::",
+   "html": ":::literal\n${not_a_variable} $$not math$$ <b>not bold</b>\n:::"
   },
   {
-   "source": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::",
-   "html": "::::verbatim\n:::note\nA callout shown as source.\n:::\n::::"
+   "source": "::::literal\n:::note\nA callout shown as source.\n:::\n::::",
+   "html": "::::literal\n:::note\nA callout shown as source.\n:::\n::::"
   },
   {
    "source": ":::define\nname: \"MDRS\"\n:::\n\nWrite \\${name} to get ${name}, and \\${if flag} stays as written.",

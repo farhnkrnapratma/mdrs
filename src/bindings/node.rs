@@ -10,6 +10,7 @@ use crate::{
 #[cfg_attr(test, allow(dead_code))]
 #[napi(object)]
 pub struct BindingRenderOptions {
+    #[napi(ts_type = "readonly string[]")]
     pub internal_origins: Option<Vec<String>>,
     #[napi(ts_type = "'pelers' | 'placeholder'")]
     pub diagrams: Option<String>,
