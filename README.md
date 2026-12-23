@@ -35,7 +35,7 @@ Everything except charts, including math and Mermaid diagrams: $$ e^{i\pi} + 1 =
 :::
 ```
 
-The [MDRS syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/08-mdrs) describes every construct. It is written for the original TypeScript engine; see [limitations](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-output.md#limitations) for what the Rust renderer does not support yet.
+The [MDRS syntax guide](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/README.md) describes every construct. This renderer is the reference implementation: every example in the guide is rendered and checked by the test suite.
 
 ## Install
 
@@ -58,9 +58,9 @@ const html = renderMarkdown("# Hello\n\nA **rich** document.");
 ## Documentation
 
 - [Usage](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-usage.md): the JavaScript API, browsers and WebAssembly, Rust
-- [Output](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-output.md): sanitized HTML, math and diagrams, and current limitations
+- [Output](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-output.md): sanitized HTML, math, diagrams and icons
 - [Language server](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md): editor support, and the analysis and highlight.js grammar as libraries
-- [MDRS syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/08-mdrs)
+- [MDRS syntax guide](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/README.md): every construct, with examples and the HTML they render to
 
 ## AI assistants
 

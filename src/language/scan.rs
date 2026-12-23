@@ -1,4 +1,4 @@
-//! Hand-written matchers for the line patterns of the TypeScript server.
+//! Hand-written matchers for the line patterns the analysis recognises.
 //!
 //! Each function names the JavaScript pattern it reproduces. They keep the `regex` crate,
 //! and its Unicode tables, out of the `@mdrs/core/language` WebAssembly module. `\s` is

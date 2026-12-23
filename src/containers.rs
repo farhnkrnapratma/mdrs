@@ -613,7 +613,7 @@ mod tests {
     use super::parse;
 
     #[test]
-    fn expands_containers_like_the_typescript_engine() {
+    fn expands_containers_like_the_fixture() {
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../tests/fixtures/containers.json"))
                 .expect("fixture");

@@ -25,17 +25,20 @@ bun run test:native                                         # build:release, the
 
 `test:bindings` checks the TypeScript declarations against both binding modules and the `napi` and `wasm` Cargo features. It reports, without failing, when the local `napi` or `wasm-pack` packagers are unavailable.
 
-## The TypeScript engine as the reference
+## The Rust renderer as the reference
 
-The behaviour reference is the TypeScript engine in the [idstead](https://github.com/farhnkrnapratma/idstead) repository (`packages/mdrs/core`), and its [syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/08-mdrs) is the specification. With idstead checked out next to this repository:
+This renderer is the reference implementation of MDRS, and the [syntax guide](docs/04-syntax/README.md) is its specification. Every `mdrs` example in the guide, the showcase document and the extra cases in `scripts/container-cases.ts` are rendered and stored in `tests/fixtures/render.json`:
 
 ```sh
-bun run gen:fixtures                           # render every syntax guide example with the TypeScript engine
-cargo test --lib oracle                        # compare the Rust output with those fixtures
+bun run build                                  # Node.js addon for this platform
+bun run gen:fixtures                           # render the guide's examples with it
+cargo test --lib oracle                        # check the renderer still produces them
 cargo bench --locked --offline --bench render  # rendering baseline
 ```
 
-`gen:fixtures` writes `tests/fixtures/render.json`. The oracle test compares both outputs after normalizing whitespace and attribute order. A case that differs must be listed in `tests/fixtures/render-gaps.txt`, and the test fails when a listed case starts to match, so the list only shrinks.
+When a change alters the output on purpose, run `gen:fixtures` and review the diff of `render.json` together with the guide page it affects. Add an example to the guide, or a case to `container-cases.ts`, for any new syntax.
+
+`api.json`, `containers.json`, `steps.json`, `math.json` and `language.json` are frozen regression snapshots recorded from the retired TypeScript engine and language server. `scripts/gen-ts-fixtures.ts` and `scripts/gen-language-fixtures.ts` can rebuild them, but nothing else depends on those engines.
 
 To render a `.mdrs` file to HTML:
 
@@ -53,6 +56,7 @@ src/define.rs       :::define variables, expressions and conditionals
 src/headings.rs     heading ids and structure
 src/sanitize.rs     HTML sanitization
 src/bindings/       Node.js (napi) and WebAssembly (wasm) glue
+docs/04-syntax/     the syntax guide; its examples are the render fixtures
 examples/           showcase_render: renders a .mdrs file to HTML
 benches/            rendering baseline
 scripts/            binding checks and the fixture generator

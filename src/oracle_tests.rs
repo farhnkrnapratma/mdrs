@@ -4,7 +4,6 @@ use html5ever::tokenizer::{
     BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 
 struct Canonical {
     out: RefCell<Vec<String>>,
@@ -135,13 +134,16 @@ fn first_difference(name: &str, expected: &str, actual: &str) -> String {
             .collect::<String>()
     };
     format!(
-        "{name}\n  ts: …{}\n  rs: …{}",
+        "{name}\n  expected: …{}\n  actual:   …{}",
         excerpt(expected),
         excerpt(actual)
     )
 }
 
-fn compare(fixture: &serde_json::Value, gaps: &BTreeSet<&str>) -> (Vec<String>, Vec<String>) {
+#[test]
+fn renders_the_syntax_guide_snapshot() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../tests/fixtures/render.json")).expect("fixture");
     let text = |value: &serde_json::Value| value.as_str().expect("string").to_owned();
     let options = RenderOptions {
         internal_origins: fixture["options"]["internalOrigins"]
@@ -152,58 +154,21 @@ fn compare(fixture: &serde_json::Value, gaps: &BTreeSet<&str>) -> (Vec<String>, 
             .collect(),
         diagrams: Diagrams::Placeholder,
     };
-    let mut regressions = Vec::new();
-    let mut fixed = Vec::new();
+    let mut differences = Vec::new();
     for case in fixture["cases"].as_array().expect("cases") {
-        let (name, source) = (text(&case["name"]), text(&case["source"]));
-        let expected = case["html"]
-            .as_str()
-            .map_or_else(|| "error".to_owned(), canonical);
-        let rust = render_markdown_with_options(&source, &options)
-            .map_or_else(|_| "error".to_owned(), |html| canonical(&html));
-        if std::env::var("MDRS_ORACLE_CASE").is_ok_and(|wanted| wanted == name) {
-            println!("{source}\n--- ts\n{expected}\n--- rs\n{rust}");
-        }
-        match (rust == expected, gaps.contains(name.as_str())) {
-            (false, false) => regressions.push(first_difference(&name, &expected, &rust)),
-            (true, true) => fixed.push(name),
-            _ => {}
+        let (name, source, expected) = (
+            text(&case["name"]),
+            text(&case["source"]),
+            text(&case["html"]),
+        );
+        let html = render_markdown_with_options(&source, &options).expect("render");
+        if html != expected {
+            differences.push(first_difference(&name, &expected, &html));
         }
     }
-    (regressions, fixed)
-}
-
-#[test]
-fn renders_like_the_typescript_engine() {
-    let fixture: serde_json::Value =
-        serde_json::from_str(include_str!("../tests/fixtures/render.json")).expect("fixture");
-    let gaps: BTreeSet<&str> = include_str!("../tests/fixtures/render-gaps.txt")
-        .lines()
-        .filter(|line| !line.is_empty())
-        .collect();
-    let (regressions, fixed) = compare(&fixture, &gaps);
     assert!(
-        regressions.is_empty(),
-        "differs from the TypeScript engine:\n{}",
-        regressions.join("\n")
-    );
-    assert!(
-        fixed.is_empty(),
-        "now matches, remove from render-gaps.txt: {fixed:?}"
-    );
-}
-
-#[test]
-#[ignore = "needs a corpus from scripts/gen-corpus.ts in MDRS_CORPUS"]
-fn renders_a_corpus_like_the_typescript_engine() {
-    let path = std::env::var("MDRS_CORPUS").expect("MDRS_CORPUS");
-    let fixture: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(path).expect("corpus")).expect("json");
-    let (regressions, _) = compare(&fixture, &BTreeSet::new());
-    assert!(
-        regressions.is_empty(),
-        "{} documents differ from the TypeScript engine:\n{}",
-        regressions.len(),
-        regressions.join("\n")
+        differences.is_empty(),
+        "differs from tests/fixtures/render.json (bun run gen:fixtures updates it):\n{}",
+        differences.join("\n")
     );
 }

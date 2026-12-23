@@ -337,7 +337,7 @@ pub fn prefix_hash_links(html: &str) -> String {
 ///
 /// # Errors
 ///
-/// Returns the reason the URL is refused, worded like the TypeScript engine.
+/// Returns the reason the URL is refused.
 pub fn check_get_url(value: &str) -> Result<String, String> {
     define::check_get_url(value)
 }
@@ -758,7 +758,7 @@ ${literal}
     }
 
     #[test]
-    fn evaluates_conditionals_without_data_like_the_typescript_engine() {
+    fn evaluates_conditionals_without_data() {
         assert_eq!(
             resolve_defines(":::define\n:::\na ${if true}b${endif} d").unwrap(),
             "a ${if true}b${endif} d"
@@ -781,7 +781,7 @@ ${literal}
     }
 
     #[test]
-    fn resolves_definitions_like_typescript() {
+    fn resolves_definitions() {
         let source = "---\nt: 1\n---\n:::define\nname: 'MDRS'\ncount: get('https://api.example/author', '.posts')\n:::\n\n \n${name} ${count}\n:::verbatim\n${name}\n:::";
         assert_eq!(
             resolve_defines_with_fetcher(source, &data).unwrap(),

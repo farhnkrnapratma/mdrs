@@ -1084,7 +1084,7 @@ mod tests {
     }
 
     #[test]
-    fn sanitizes_like_the_typescript_allowlist() {
+    fn sanitizes_to_the_allowlist() {
         for (input, expected) in [
             (
                 r#"<iframe src="https://www.youtube.com/embed/abc_1" loading="lazy" allowfullscreen></iframe>"#,

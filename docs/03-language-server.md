@@ -131,9 +131,9 @@ hljs.registerLanguage("mdrs", mdrsLanguage);
 hljs.highlight(':::callout title="Note"\nHi ${name}\n:::', { language: "mdrs" });
 ```
 
-## Differences from the TypeScript server
+## Migrating from `@mdrs/language-server`
 
-This server replaces the Node.js package `@mdrs/language-server`. Its results are tested against that package's results on about 250 documents and 63,000 cursor positions. They differ in two ways:
+This server replaces the retired Node.js package `@mdrs/language-server`, and gives the same results on about 250 documents and 63,000 cursor positions, except in two ways:
 
 - **YAML errors:** an invalid frontmatter block is still reported, but the message and its position come from a different YAML parser.
 - **Transports:** `--node-ipc` and `--socket` are gone; use `--stdio`.

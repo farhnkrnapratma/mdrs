@@ -191,7 +191,7 @@ mod tests {
     use super::parse_steps;
 
     #[test]
-    fn transforms_steps_like_the_typescript_engine() {
+    fn transforms_steps_like_the_fixture() {
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../tests/fixtures/steps.json")).expect("fixture");
         for case in &cases {

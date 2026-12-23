@@ -345,7 +345,7 @@ mod tests {
     }
 
     #[test]
-    fn reports_parse_errors_like_typescript() {
+    fn reports_parse_errors() {
         assert_eq!(error("1 2"), "Unexpected token '2' at position 2");
         assert_eq!(error(""), "Unexpected token 'EOF' at position 0");
         assert_eq!(error("(1"), "Expected ')' (got 'EOF' at position 2)");
