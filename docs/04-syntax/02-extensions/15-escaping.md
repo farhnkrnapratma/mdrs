@@ -6,9 +6,9 @@ Sometimes you need to show MDRS syntax instead of having it rendered, for exampl
 | --- | --- |
 | Any Markdown punctuation (`*`, `_`, `#`, `[`, …) | A backslash: `\*` |
 | `$$` | `\$$` |
-| `${name}` or `${if x}` | Nothing in a document without `:::define`; otherwise a backslash (`\${name}`, `\${if x}`), a code span or code block, or `:::verbatim` |
-| A directive (`:::note`, `:::if`) | A code span or code block, or `:::verbatim` |
-| A whole example, including fences and directives | A longer outer fence, or a longer `::::verbatim` fence |
+| `${name}` or `${if x}` | Nothing in a document without `:::define`; otherwise a backslash (`\${name}`, `\${if x}`), a code span or code block, or `:::literal` |
+| A directive (`:::note`, `:::if`) | A code span or code block, or `:::literal` |
+| A whole example, including fences and directives | A longer outer fence, or a longer `::::literal` fence |
 
 ## Code spans and code blocks
 
@@ -26,12 +26,14 @@ This callout is shown as source.
 
 To show a fenced block that itself contains a fence, make the outer fence longer (four backticks around three).
 
-## `:::verbatim`
+## `:::literal`
 
-`:::verbatim` outputs its body as escaped, preformatted text. It is protected before conditionals, variables, math and directives run, so nothing inside it is interpreted. Unlike a code block it has no language, header bar or copy button.
+`:::literal` outputs its body as escaped, preformatted text. It is protected before conditionals, variables, math and directives run, so nothing inside it is interpreted. Unlike a code block it has no language, header bar or copy button.
+
+`:::literal` replaced `:::verbatim` in 0.1.0-alpha.9. The old name is now an unknown directive, so a `:::verbatim` block renders as plain text ([Unknown and broken directives](02-directives.md#unknown-and-broken-directives)).
 
 ```mdrs
-:::verbatim
+:::literal
 ${not_a_variable} $$not math$$ <b>not bold</b>
 :::
 ```
@@ -43,7 +45,7 @@ ${not_a_variable} $$not math$$ <b>not bold</b>
 The block ends at the first line made of the same number of colons as its opening. To show a complete directive, closing line included, open it with four (or more) colons:
 
 ```mdrs
-::::verbatim
+::::literal
 :::note
 A callout shown as source.
 :::
@@ -77,4 +79,4 @@ In a document without `:::define`, nothing needs escaping: `${…}` is already p
 
 A single `$` never starts math, so prices need no escaping: `It costs $5`. Doubled dollars followed by a digit, as in `$$5 and $$10`, aren't math either ([Math](10-math.md#inline-math)).
 
-Source: `src/verbatim.rs`, `src/math.rs`, `src/define/interpolation.rs`, `src/define/block.rs` (`has_define_entries`).
+Source: `src/literal.rs`, `src/math.rs`, `src/define/interpolation.rs`, `src/define/block.rs` (`has_define_entries`).

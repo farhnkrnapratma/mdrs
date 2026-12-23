@@ -18,9 +18,9 @@ fn fastest(source: &str) -> f64 {
 #[test]
 fn renders_in_linear_time() {
     let units = [
-        (":::verbatim\nx\n", 500),
-        (":::math\n:::verbatim\nx\n", 500),
-        (":::verbatim\nx\n:::\n", 3_000),
+        (":::literal\nx\n", 500),
+        (":::math\n:::literal\nx\n", 500),
+        (":::literal\nx\n:::\n", 3_000),
         ("<div>\nx\n", 500),
         ("<div></span>", 2_000),
     ];

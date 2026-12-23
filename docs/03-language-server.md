@@ -36,7 +36,7 @@ nix profile install github:farhnkrnapratma/mdrs#mdrs-language-server
 - **Folding:** frontmatter, `:::define`, directives, conditional branches, code fences and heading sections.
 - **Navigation:** go to definition, find references and document highlights for variables.
 
-Code spans, fenced code blocks and `:::verbatim` blocks are left alone, exactly as the renderer does.
+Code spans, fenced code blocks and `:::literal` blocks are left alone, exactly as the renderer does.
 
 The server keeps documents in sync incrementally and publishes diagnostics 150 ms after the last change.
 

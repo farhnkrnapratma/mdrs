@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::define::is_js_space;
 use crate::placeholders::{OPEN, Store};
 
-const VERBATIM: &str = "VERBATIM";
+const LITERAL: &str = "LITERAL";
 
 fn colon_run(line: &str) -> Option<(&str, &str)> {
     let trimmed = line.trim_start_matches([' ', '\t']);
@@ -13,12 +13,12 @@ fn colon_run(line: &str) -> Option<(&str, &str)> {
 
 fn opening(line: &str) -> Option<&str> {
     let (colons, rest) = colon_run(line)?;
-    let word = rest.get(..8)?;
-    let boundary = rest[8..]
+    let word = rest.get(..7)?;
+    let boundary = rest[7..]
         .chars()
         .next()
         .is_none_or(|ch| !(ch.is_ascii_alphanumeric() || ch == '_'));
-    (word.eq_ignore_ascii_case("verbatim") && boundary).then_some(colons)
+    (word.eq_ignore_ascii_case("literal") && boundary).then_some(colons)
 }
 
 fn closing(line: &str) -> Option<&str> {
@@ -71,12 +71,12 @@ fn escape(text: &str) -> String {
 pub(crate) fn extract(markdown: &str, store: &mut Store) -> String {
     replace_blocks(markdown, |content, _| {
         let html = format!("<pre>{}</pre>", escape(content.trim_matches(is_js_space)));
-        format!("\n\n{}\n\n", store.key(VERBATIM, html))
+        format!("\n\n{}\n\n", store.key(LITERAL, html))
     })
 }
 
 pub(crate) fn protect(markdown: &str, store: &mut Store) -> String {
-    replace_blocks(markdown, |_, block| store.key(VERBATIM, block))
+    replace_blocks(markdown, |_, block| store.key(LITERAL, block))
 }
 
 pub(crate) fn restore(html: &str, store: &Store) -> String {
@@ -116,11 +116,11 @@ pub(crate) fn restore(html: &str, store: &Store) -> String {
     store.restore(&output)
 }
 
-/// The number in a `VERBATIM` key starting `text`, read from a bounded prefix.
+/// The number in a `LITERAL` key starting `text`, read from a bounded prefix.
 fn key_number(text: &str) -> Option<usize> {
     let digits = text
         .strip_prefix(OPEN)?
-        .strip_prefix(VERBATIM)?
+        .strip_prefix(LITERAL)?
         .strip_prefix('_')?;
     let end = digits.find(|ch: char| !ch.is_ascii_digit())?;
     digits[..end].parse().ok()
@@ -131,14 +131,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extracts_and_protects_verbatim_blocks() {
-        let source = "a\n:::verbatim\n <b>&</b>\n:::\n::::VERBATIM x\n:::\n::::\n:::verbatim\n:::\n:::verbatimx";
+    fn extracts_and_protects_literal_blocks() {
+        let source =
+            "a\n:::literal\n <b>&</b>\n:::\n::::LITERAL x\n:::\n::::\n:::literal\n:::\n:::literalx";
         let mut store = Store::default();
         let text = extract(source, &mut store);
         assert_eq!(store.entries().len(), 2);
         assert_eq!(store.entries()[0].1, "<pre>&lt;b&gt;&amp;&lt;/b&gt;</pre>");
         assert_eq!(store.entries()[1].1, "<pre>:::</pre>");
-        assert!(text.ends_with(":::verbatim\n:::\n:::verbatimx"));
+        assert!(text.ends_with(":::literal\n:::\n:::literalx"));
         let html = format!(
             "<p> {} </p>\n<p>x {}</p>",
             store.entries()[0].0,
@@ -149,17 +150,17 @@ mod tests {
             "<pre>&lt;b&gt;&amp;&lt;/b&gt;</pre>\n<p>x <pre>:::</pre></p>"
         );
         let (first, second) = (&store.entries()[0].0, &store.entries()[1].0);
-        let foreign = "\u{e000}VERBATIM_9\u{e001}\u{e000}X_1\u{e001}\u{e000}";
+        let foreign = "\u{e000}LITERAL_9\u{e001}\u{e000}X_1\u{e001}\u{e000}";
         let html = format!("<p><p> {first} </p></p>{foreign}<p>{first}</p><p>{second}</p>");
         assert_eq!(
             restore(&html, &store),
             format!("<pre>&lt;b&gt;&amp;&lt;/b&gt;</pre>{foreign}<p>{first}</p><pre>:::</pre>")
         );
         let mut blocks = Store::default();
-        let protected = protect("x\r\n:::verbatim\r\n${a}\r\n:::\r\ny", &mut blocks);
+        let protected = protect("x\r\n:::literal\r\n${a}\r\n:::\r\ny", &mut blocks);
         assert_eq!(
             blocks.restore(&protected),
-            "x\r\n:::verbatim\r\n${a}\r\n:::\r\ny"
+            "x\r\n:::literal\r\n${a}\r\n:::\r\ny"
         );
         assert!(!protected.contains("${a}"));
     }

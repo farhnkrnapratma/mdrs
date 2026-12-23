@@ -326,7 +326,7 @@ pub fn analyze(text: &str) -> Analysis {
         .is_some_and(|open| open.name.eq_ignore_ascii_case("define") && open.prefix.is_empty());
 
     let mut fence: Option<(char, usize, u32)> = None;
-    let mut verbatim: Option<(usize, u32)> = None;
+    let mut literal: Option<(usize, u32)> = None;
     let mut math: Option<usize> = None;
     let mut references = 0;
 
@@ -346,12 +346,12 @@ pub fn analyze(text: &str) -> Analysis {
             continue;
         }
 
-        if let Some((colons, _)) = verbatim {
+        if let Some((colons, _)) = literal {
             if let Some((prefix, close)) = scan::close_line(&source)
                 && prefix == 0
                 && close == colons
             {
-                verbatim = None;
+                literal = None;
             }
             continue;
         }
@@ -432,15 +432,15 @@ pub fn analyze(text: &str) -> Analysis {
                 continue;
             }
 
-            if name == "verbatim" {
+            if name == "literal" {
                 if !js_trim(rest).is_empty() {
                     state.report(
                         name_range,
-                        ":::verbatim takes no attributes.",
+                        ":::literal takes no attributes.",
                         Severity::Warning,
                     );
                 }
-                verbatim = Some((colons.len(), line));
+                literal = Some((colons.len(), line));
                 continue;
             }
 
@@ -613,7 +613,7 @@ pub fn analyze(text: &str) -> Analysis {
         state.scan_interpolations(&source, line);
     }
 
-    state.finish(verbatim);
+    state.finish(literal);
     let directives = state
         .roots
         .iter()
@@ -709,7 +709,7 @@ impl State {
         }
     }
 
-    fn finish(&mut self, verbatim: Option<(usize, u32)>) {
+    fn finish(&mut self, literal: Option<(usize, u32)>) {
         if let Some(define) = &self.define
             && define.close_line.is_none()
         {
@@ -720,9 +720,9 @@ impl State {
                 Severity::Error,
             );
         }
-        if let Some((colons, line)) = verbatim {
+        if let Some((colons, line)) = literal {
             let range = self.line_range(line);
-            let message = format!(":::verbatim is never closed with {}.", ":".repeat(colons));
+            let message = format!(":::literal is never closed with {}.", ":".repeat(colons));
             self.report(range, message, Severity::Error);
         }
         for id in std::mem::take(&mut self.stack) {

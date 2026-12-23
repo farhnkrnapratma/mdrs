@@ -61,7 +61,7 @@ Any **Markdown**, including other directives.
 | `:::references` | `:::` | none, and no attributes allowed |
 | `:::define` | `:::` | none |
 | `:::if` / `:::elif` / `:::else` | `:::endif` | a condition after `if` and `elif` |
-| `:::verbatim` | same number of colons | none |
+| `:::literal` | same number of colons | none |
 
 ## Callouts
 
@@ -337,16 +337,16 @@ Written by **${author}**.
 | --- | --- |
 | Markdown punctuation | a backslash: `\*` |
 | `$$` | `\$$` |
-| `${name}`, `${if x}` | nothing without `:::define`; otherwise `\${name}`, a code span or fence, or `:::verbatim` |
-| A directive | a code span or fence, or `:::verbatim` |
+| `${name}`, `${if x}` | nothing without `:::define`; otherwise `\${name}`, a code span or fence, or `:::literal` |
+| A directive | a code span or fence, or `:::literal` |
 | A fence inside an example | a longer outer fence (four backticks around three) |
 
 ```mdrs
-::::verbatim
+::::literal
 :::note
 A callout shown as source.
 :::
 ::::
 ```
 
-`:::verbatim` outputs its body as escaped preformatted text and ends at the first line with the same number of colons as its opening, so open with four colons to show a complete directive.
+`:::literal` outputs its body as escaped preformatted text and ends at the first line with the same number of colons as its opening, so open with four colons to show a complete directive.

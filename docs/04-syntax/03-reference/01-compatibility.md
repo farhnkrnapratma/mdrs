@@ -50,7 +50,7 @@ These are the only places where MDRS reads plain text differently. Each one is e
 
 ## Other notes
 
-- `:::verbatim` closes on a line with the same number of colons, so `::::verbatim` can show a complete directive ([Escaping](../02-extensions/15-escaping.md)).
+- `:::literal` closes on a line with the same number of colons, so `::::literal` can show a complete directive ([Escaping](../02-extensions/15-escaping.md)).
 - A `${…}` inside a conditional branch is evaluated only when that branch is chosen ([Conditionals](../02-extensions/16-conditionals.md)).
 - Task-state icons are decorative; a visually hidden label announces each state.
 

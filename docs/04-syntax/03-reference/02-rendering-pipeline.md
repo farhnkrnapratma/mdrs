@@ -8,7 +8,7 @@ MDRS renders in two phases: a render pass that turns the source into sanitized H
 flowchart TD
     A[Source] --> A1["Strip U+E000/U+E001,<br/>remove YAML frontmatter<br/>(placeholders.rs, frontmatter.rs)"]
     A1 --> B["Extract and evaluate the :::define block<br/>(define/block.rs, define/evaluate.rs)"]
-    B --> D["Extract :::verbatim blocks<br/>as escaped pre (verbatim.rs)"]
+    B --> D["Extract :::literal blocks<br/>as escaped pre (literal.rs)"]
     D --> D1[":::if blocks, then ${if} with :::define<br/>(define/conditionals.rs; code skipped)"]
     D1 --> E["Protect ${…}<br/>(define/interpolation.rs; only with :::define;<br/>code and \${ skipped)"]
     E --> F["Extract math<br/>$$ … $$ and :::math (math.rs)"]
@@ -18,7 +18,7 @@ flowchart TD
     K --> L["pulldown-cmark: CommonMark, tables, task lists, footnotes,<br/>with MDRS inline, block and footnote mapping<br/>(markdown.rs, inline.rs, blocks.rs, footnotes.rs)"]
     L --> H["Typeset math with KaTeX<br/>(math.rs, interpolation inside formulas resolved first)"]
     H --> M["Style details blocks, build steps<br/>(details.rs, steps.rs)"]
-    M --> O["Place References, restore verbatim blocks<br/>(references.rs, verbatim.rs)"]
+    M --> O["Place References, restore literal blocks<br/>(references.rs, literal.rs)"]
     O --> Q["Allowlist sanitizer (sanitize.rs)"]
     Q --> R["Heading IDs (mdrs- IDs), same-document links,<br/>table of contents (headings.rs)"]
     R --> S["Draw Mermaid diagrams with pelers<br/>(diagrams.rs)"]
@@ -54,7 +54,7 @@ The Rust crate `mdrs` and the npm package `@mdrs/core` expose the same functions
 | `sanitize_html`, `sanitize_url` | The allowlist sanitizer and URL check |
 | `extract_define_block`, `validate_define_for_save`, `MAX_DOCUMENT_LENGTH` | `:::define` placement, validation (including conditionals) and the size limit |
 | `check_get_url`, `get_urls`, `Fetcher`, `NoFetcher` | Building blocks for a `get()` fetcher |
-| `resolve_defines`, `resolve_defines_with_fetcher` | Markdown source with the `:::define` block removed, its conditionals resolved and its variables filled in; code, escaped variables and `:::verbatim` stay literal |
+| `resolve_defines`, `resolve_defines_with_fetcher` | Markdown source with the `:::define` block removed, its conditionals resolved and its variables filled in; code, escaped variables and `:::literal` stay literal |
 | `markdown_to_plain_text`, `decode_html_entities` | A plain-text version of a document |
 | `uses_live_data` | Whether a document calls `get()` inside an active `:::define` or in a `:::if` condition |
 

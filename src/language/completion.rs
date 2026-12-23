@@ -83,7 +83,7 @@ fn directive_items(
         .filter(|spec| match spec.kind {
             DirectiveKind::Tab => false,
             DirectiveKind::Define => position.line == first_content && analysis.define.is_none(),
-            DirectiveKind::Math | DirectiveKind::References | DirectiveKind::Verbatim => true,
+            DirectiveKind::Math | DirectiveKind::References | DirectiveKind::Literal => true,
             kind => !parent_is_group || kind == DirectiveKind::Conditional,
         })
         .map(|spec| {

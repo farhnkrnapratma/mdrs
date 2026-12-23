@@ -34,7 +34,7 @@ pub enum DirectiveKind {
     /// `:::if`, `:::elif`, `:::else` and `:::endif`.
     Conditional,
     /// A body shown as written.
-    Verbatim,
+    Literal,
 }
 
 /// The description of one directive, for diagnostics, hovers and completions.
@@ -105,7 +105,7 @@ pub fn directives() -> &'static [DirectiveSpec] {
     static DIRECTIVES: OnceLock<Vec<DirectiveSpec>> = OnceLock::new();
     DIRECTIVES.get_or_init(|| {
         use DirectiveKind::{
-            Conditional, Container, Define, Embed, Math, References, Tab, TabGroup, Verbatim,
+            Conditional, Container, Define, Embed, Math, References, Tab, TabGroup, Literal,
         };
         vec![
             callout("note", "Note", "info", "note\n$0\n:::"),
@@ -230,11 +230,11 @@ pub fn directives() -> &'static [DirectiveSpec] {
                 "16-conditionals.md",
             ),
             spec(
-                "verbatim",
-                Verbatim,
+                "literal",
+                Literal,
                 "Shows its body as written: no directives, variables or math. Use more colons than any `:::` line inside it, and close with the same number.",
                 Vec::new(),
-                "verbatim\n$0\n:::",
+                "literal\n$0\n:::",
                 "15-escaping.md",
             ),
         ]

@@ -55,7 +55,7 @@ Order is fixed: optional YAML frontmatter on line 1, then the optional `:::defin
 | Conditional text | `${if cond}…${elif cond}…${else}…${endif}` |
 | Conditional blocks | `:::if cond` … `:::elif cond` … `:::else` … `:::endif` |
 | Live value | `get('https://api.example.com/v1/x', '.path.to.value')` in an expression |
-| Show syntax literally | code span, code fence, `\${name}`, or `:::verbatim` / `::::verbatim` |
+| Show syntax literally | code span, code fence, `\${name}`, or `:::literal` / `::::literal` |
 
 ## Rules that are easy to get wrong
 

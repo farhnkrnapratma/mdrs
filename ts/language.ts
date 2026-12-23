@@ -81,7 +81,7 @@ export type DirectiveKind =
   | "references"
   | "define"
   | "conditional"
-  | "verbatim";
+  | "literal";
 
 export interface DirectiveSpec {
   name: string;
