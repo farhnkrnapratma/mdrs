@@ -1,5 +1,5 @@
 export interface RenderOptions {
-  internalOrigins?: string[];
+  internalOrigins?: readonly string[];
   /** `pelers` (the default) draws Mermaid diagrams to inline SVG; `placeholder` leaves them for a browser-side renderer. */
   diagrams?: "pelers" | "placeholder";
 }

@@ -21,7 +21,7 @@ export interface BindingPreparedMarkdownPage {
 }
 
 export interface BindingRenderOptions {
-  internalOrigins?: Array<string>
+  internalOrigins?: readonly string[]
   diagrams?: 'pelers' | 'placeholder'
 }
 
