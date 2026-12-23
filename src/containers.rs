@@ -1,369 +1,585 @@
-use crate::markdown::{ResolvedOptions, fence_marker, render_markdown_fragment};
-use crate::sanitize::escape_html;
+use std::fmt::Write as _;
+
+use crate::inline::EXTERNAL_LINK_SVG;
+use crate::placeholders::{Store, protect_fenced_code, protect_inline_code};
+use crate::sanitize::{escape_attr, escape_html, sanitize_url};
 
 const MAX_CONTAINER_DEPTH: usize = 16;
 
-pub(crate) fn render(markdown: &str, options: &ResolvedOptions) -> String {
-    let lines: Vec<&str> = markdown.lines().collect();
-    let mut index = 0;
-    render_lines(&lines, &mut index, false, 0, options, markdown.len()).0
+type Attrs = Vec<(String, String)>;
+
+struct Tab {
+    attrs: Attrs,
+    open_line: String,
+    lines: Vec<String>,
 }
 
-fn render_lines(
-    lines: &[&str],
-    index: &mut usize,
-    nested: bool,
-    depth: usize,
-    options: &ResolvedOptions,
-    capacity: usize,
-) -> (String, bool) {
-    let mut output = String::with_capacity(capacity);
-    let mut pending = String::with_capacity(capacity);
-    let mut fence: Option<(char, usize)> = None;
+struct Frame {
+    name: String,
+    attrs: Attrs,
+    open_line: String,
+    quote: usize,
+    indent: usize,
+    lines: Vec<String>,
+    tabs: Vec<Tab>,
+    in_tab: bool,
+}
 
-    while *index < lines.len() {
-        let line = lines[*index];
-        if let Some((marker, minimum)) = fence {
-            pending.push_str(line);
-            pending.push('\n');
-            if let Some((closing, count)) = fence_marker(line)
-                && closing == marker
-                && count >= minimum
-            {
-                fence = None;
-            }
-            *index += 1;
-            continue;
+impl Frame {
+    fn new(name: String, attrs: Attrs, open_line: String, quote: usize, indent: usize) -> Self {
+        Self {
+            name,
+            attrs,
+            open_line,
+            quote,
+            indent,
+            lines: Vec::new(),
+            tabs: Vec::new(),
+            in_tab: false,
         }
-
-        if let Some(opening) = fence_marker(line) {
-            fence = Some(opening);
-            pending.push_str(line);
-            pending.push('\n');
-            *index += 1;
-            continue;
-        }
-
-        if nested && line.trim() == ":::" {
-            flush_pending(&mut output, &mut pending, options);
-            *index += 1;
-            return (output, true);
-        }
-
-        if depth < MAX_CONTAINER_DEPTH
-            && let Some((name, attributes)) = parse_opening(line)
-            && is_supported(&name)
-        {
-            flush_pending(&mut output, &mut pending, options);
-            *index += 1;
-            if matches!(name.as_str(), "tabs" | "snippets") {
-                let (tabs, closed) = render_tabs(lines, index, &name, &attributes, options);
-                if closed {
-                    output.push_str(&tabs);
-                    output.push('\n');
-                } else {
-                    output.push_str(line);
-                    output.push('\n');
-                    output.push_str(&tabs);
-                }
-                continue;
-            }
-            let (body, closed) = render_lines(lines, index, true, depth + 1, options, 0);
-            if closed {
-                output.push_str(&render_container(&name, &attributes, &body));
-                output.push('\n');
-            } else {
-                output.push_str(line);
-                output.push('\n');
-                output.push_str(&body);
-            }
-            continue;
-        }
-
-        pending.push_str(line);
-        pending.push('\n');
-        *index += 1;
     }
 
-    flush_pending(&mut output, &mut pending, options);
-    (output, false)
-}
+    fn target(&mut self) -> &mut Vec<String> {
+        match self.tabs.last_mut() {
+            Some(tab) if self.in_tab => &mut tab.lines,
+            _ => &mut self.lines,
+        }
+    }
 
-fn flush_pending(output: &mut String, pending: &mut String, options: &ResolvedOptions) {
-    if !pending.is_empty() {
-        output.push_str(&render_markdown_fragment(pending, options));
-        pending.clear();
+    fn attr(&self, name: &str) -> Option<&str> {
+        attr(&self.attrs, name)
     }
 }
 
-fn parse_opening(line: &str) -> Option<(String, Vec<(String, String)>)> {
-    let trimmed = line.trim();
-    let directive = trimmed.strip_prefix(":::")?;
-    let name_end = directive
-        .find(|character: char| character.is_ascii_whitespace())
-        .unwrap_or(directive.len());
-    let name = directive[..name_end].to_ascii_lowercase();
-    if name.is_empty() {
-        return None;
-    }
-    let attributes = parse_attributes(&directive[name_end..]);
-    Some((name, attributes))
-}
-
-fn parse_attributes(source: &str) -> Vec<(String, String)> {
-    let mut attributes = Vec::new();
-    let mut chars = source.trim().chars().peekable();
-
-    while chars.peek().is_some() {
-        while chars
-            .peek()
-            .is_some_and(|character| character.is_ascii_whitespace())
-        {
-            chars.next();
-        }
-        let mut key = String::new();
-        while chars
-            .peek()
-            .is_some_and(|character| !character.is_ascii_whitespace() && *character != '=')
-        {
-            key.push(chars.next().unwrap_or_default());
-        }
-        if key.is_empty() {
-            chars.next();
-            continue;
-        }
-        while chars
-            .peek()
-            .is_some_and(|character| character.is_ascii_whitespace())
-        {
-            chars.next();
-        }
-        let mut value = String::new();
-        if chars.peek() == Some(&'=') {
-            chars.next();
-            while chars
-                .peek()
-                .is_some_and(|character| character.is_ascii_whitespace())
-            {
-                chars.next();
-            }
-            if let Some(quote @ ('"' | '\'')) = chars.peek().copied() {
-                chars.next();
-                for character in chars.by_ref() {
-                    if character == quote {
-                        break;
-                    }
-                    value.push(character);
-                }
-            } else {
-                while chars
-                    .peek()
-                    .is_some_and(|character| !character.is_ascii_whitespace())
-                {
-                    value.push(chars.next().unwrap_or_default());
-                }
-            }
-        }
-        attributes.push((key, value));
-    }
-
-    attributes
-}
-
-fn attribute<'a>(attributes: &'a [(String, String)], name: &str) -> Option<&'a str> {
-    attributes
+pub(crate) fn attr<'a>(attrs: &'a Attrs, name: &str) -> Option<&'a str> {
+    attrs
         .iter()
+        .rev()
         .find(|(key, _)| key == name)
         .map(|(_, value)| value.as_str())
 }
 
-fn is_supported(name: &str) -> bool {
-    matches!(
-        name,
-        "note"
-            | "tip"
-            | "important"
-            | "warning"
-            | "caution"
-            | "details"
-            | "steps"
-            | "callout"
-            | "tabs"
-            | "snippets"
+fn is_word(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_'
+}
+
+fn attr_matches(source: &str) -> Vec<(usize, usize, String, String)> {
+    let mut attrs = Vec::new();
+    let mut index = 0;
+    while index < source.len() {
+        let rest = &source[index..];
+        let step = rest.chars().next().map_or(1, char::len_utf8);
+        if !rest.starts_with(|ch: char| ch.is_ascii_alphabetic()) {
+            index += step;
+            continue;
+        }
+        let name_len = rest
+            .find(|ch: char| !(is_word(ch) || ch == '-'))
+            .unwrap_or(rest.len());
+        let Some(body) = rest[name_len..].strip_prefix("=\"") else {
+            index += step;
+            continue;
+        };
+        let mut value = String::new();
+        let mut chars = body.char_indices();
+        let mut end = None;
+        while let Some((at, ch)) = chars.next() {
+            match ch {
+                '"' => {
+                    end = Some(at);
+                    break;
+                }
+                '\\' => match chars.next() {
+                    Some((_, '\n')) | None => break,
+                    Some((_, escaped @ ('"' | '\\'))) => value.push(escaped),
+                    Some((_, other)) => {
+                        value.push('\\');
+                        value.push(other);
+                    }
+                },
+                _ => value.push(ch),
+            }
+        }
+        let Some(end) = end else {
+            index += step;
+            continue;
+        };
+        let length = name_len + 2 + end + 1;
+        attrs.push((
+            index,
+            index + length,
+            rest[..name_len].to_ascii_lowercase(),
+            value,
+        ));
+        index += length;
+    }
+    attrs
+}
+
+pub(crate) fn parse_attrs(source: &str) -> Attrs {
+    attr_matches(source)
+        .into_iter()
+        .map(|(_, _, name, value)| (name, value))
+        .collect()
+}
+
+pub(crate) fn strip_attrs(source: &str) -> String {
+    let mut output = String::with_capacity(source.len());
+    let mut cursor = 0;
+    for (start, end, ..) in attr_matches(source) {
+        output.push_str(&source[cursor..start]);
+        cursor = end;
+    }
+    output.push_str(&source[cursor..]);
+    output
+}
+
+fn quote_marker(line: &str) -> Option<usize> {
+    let spaces = line
+        .bytes()
+        .take(4)
+        .take_while(|byte| *byte == b' ')
+        .count();
+    if spaces > 3 || line.as_bytes().get(spaces) != Some(&b'>') {
+        return None;
+    }
+    let after = spaces + 1;
+    Some(after + usize::from(line.as_bytes().get(after) == Some(&b' ')))
+}
+
+fn split_line_prefix(line: &str) -> (usize, usize, &str) {
+    let mut rest = line;
+    let mut quote = 0;
+    while let Some(used) = quote_marker(rest) {
+        quote += 1;
+        rest = &rest[used..];
+    }
+    let indent = rest
+        .bytes()
+        .take(3)
+        .take_while(|byte| *byte == b' ')
+        .count();
+    (quote, indent, &rest[indent..])
+}
+
+fn strip_frame_prefix<'a>(line: &'a str, frame: &Frame) -> Option<&'a str> {
+    let mut rest = line;
+    for _ in 0..frame.quote {
+        match quote_marker(rest) {
+            Some(used) => rest = &rest[used..],
+            None if rest.trim().is_empty() => return Some(""),
+            None => return None,
+        }
+    }
+    let strip = rest
+        .bytes()
+        .take(frame.indent)
+        .take_while(|byte| *byte == b' ')
+        .count();
+    Some(&rest[strip..])
+}
+
+fn apply_frame_prefix(lines: Vec<String>, frame: &Frame) -> Vec<String> {
+    let quote = "> ".repeat(frame.quote);
+    let padding = " ".repeat(frame.indent);
+    lines
+        .into_iter()
+        .map(|line| {
+            if line.is_empty() {
+                quote.trim_end().to_owned()
+            } else {
+                format!("{quote}{padding}{line}")
+            }
+        })
+        .collect()
+}
+
+fn directive_error(message: &str) -> String {
+    format!(
+        "<span class=\"mdrs-define-error\">{}</span>",
+        escape_attr(message)
     )
 }
 
-fn render_tabs(
-    lines: &[&str],
-    index: &mut usize,
-    name: &str,
-    attributes: &[(String, String)],
-    options: &ResolvedOptions,
-) -> (String, bool) {
-    let mut tabs = Vec::<(Vec<(String, String)>, String)>::new();
-    let mut current: Option<(Vec<(String, String)>, String)> = None;
-    let mut fence: Option<(char, usize)> = None;
-
-    while *index < lines.len() {
-        let line = lines[*index];
-        *index += 1;
-
-        if let Some((marker, minimum)) = fence {
-            if let Some((closing, count)) = fence_marker(line)
-                && closing == marker
-                && count >= minimum
-            {
-                fence = None;
-            }
-            if let Some((_, content)) = current.as_mut() {
-                content.push_str(line);
-                content.push('\n');
-            }
-            continue;
-        }
-
-        if let Some(opening) = fence_marker(line) {
-            fence = Some(opening);
-            if let Some((_, content)) = current.as_mut() {
-                content.push_str(line);
-                content.push('\n');
-            }
-            continue;
-        }
-
-        if line.trim() == ":::" {
-            if let Some(tab) = current.take() {
-                tabs.push(tab);
-            }
-            return (format_tabs(name, attributes, &tabs, options), true);
-        }
-
-        if current.is_some() && line.trim() == "::" {
-            tabs.extend(current.take());
-            continue;
-        }
-
-        if let Some(source) = line.trim().strip_prefix("::tab")
-            && source
-                .chars()
-                .next()
-                .is_none_or(|character| character.is_ascii_whitespace())
+fn trim_block(lines: &[String]) -> String {
+    let joined = lines.join("\n");
+    let mut start = 0;
+    while let Some(newline) = joined[start..].find('\n') {
+        if joined[start..start + newline]
+            .trim_matches([' ', '\t'])
+            .is_empty()
         {
-            if let Some(tab) = current.take() {
-                tabs.push(tab);
-            }
-            current = Some((parse_attributes(source), String::new()));
-            continue;
-        }
-
-        if let Some((_, content)) = current.as_mut() {
-            content.push_str(line);
-            content.push('\n');
+            start += newline + 1;
+        } else {
+            break;
         }
     }
-
-    if let Some(tab) = current {
-        tabs.push(tab);
-    }
-    (format_tabs(name, attributes, &tabs, options), false)
+    joined[start..].trim_end().to_owned()
 }
 
-fn format_tabs(
-    name: &str,
-    attributes: &[(String, String)],
-    tabs: &[(Vec<(String, String)>, String)],
-    options: &ResolvedOptions,
-) -> String {
-    if tabs.is_empty()
-        || tabs
-            .iter()
-            .any(|(attrs, _)| attribute(attrs, "label").is_none())
-    {
-        return "<span class=\"mdrs-define-error\">Tabs require at least one ::tab with a label.</span>"
-            .to_owned();
-    }
+fn is_name(value: &str) -> bool {
+    value.starts_with(|ch: char| ch.is_ascii_alphabetic())
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphabetic() || ch == '-')
+}
 
-    let block = if name == "snippets" {
+fn directive<'a>(rest: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
+    let body = rest.strip_prefix(prefix)?;
+    let name_end = body.find([' ', '\t']).unwrap_or(body.len());
+    let (name, tail) = body.split_at(name_end);
+    Some((name, tail.trim_start_matches([' ', '\t'])))
+}
+
+fn container_open(rest: &str) -> Option<(String, &str)> {
+    let (name, attrs) = directive(rest, ":::")?;
+    is_name(name).then(|| (name.to_ascii_lowercase(), attrs))
+}
+
+fn tab_open(rest: &str) -> Option<&str> {
+    let (name, attrs) = directive(rest, "::")?;
+    name.eq_ignore_ascii_case("tab").then_some(attrs)
+}
+
+fn is_close(rest: &str, prefix: &str) -> bool {
+    rest.strip_prefix(prefix)
+        .is_some_and(|tail| tail.trim_matches([' ', '\t']).is_empty())
+}
+
+fn is_note(name: &str) -> bool {
+    matches!(name, "note" | "tip" | "important" | "warning" | "caution")
+}
+
+fn is_tab_container(name: &str) -> bool {
+    matches!(name, "tabs" | "snippets")
+}
+
+fn is_block_container(name: &str) -> bool {
+    is_note(name) || is_tab_container(name) || matches!(name, "callout" | "details" | "steps")
+}
+
+fn note_title(kind: &str) -> &'static str {
+    match kind {
+        "note" => "Note",
+        "tip" => "Tip",
+        "important" => "Important",
+        "warning" => "Warning",
+        _ => "Caution",
+    }
+}
+
+fn render_tabs(frame: &Frame, icons: &[String]) -> String {
+    let name = &frame.name;
+    if frame.tabs.is_empty() {
+        return directive_error(&format!(":::{name} requires at least one ::tab"));
+    }
+    if frame
+        .tabs
+        .iter()
+        .any(|tab| attr(&tab.attrs, "label").is_none_or(|label| label.trim().is_empty()))
+    {
+        return directive_error(&format!("Every ::tab in :::{name} requires label=\"...\""));
+    }
+    let snippets = name == "snippets";
+    let block = if snippets {
         "mdrs-snippets"
     } else {
         "mdrs-tabs"
     };
-    let key = attribute(attributes, "key")
-        .map(|value| format!(" data-mdrs-tab-key=\"{}\"", escape_html(value)))
-        .unwrap_or_default();
-    let buttons = tabs
-        .iter()
-        .enumerate()
-        .map(|(index, (attrs, _))| {
-            let selected = index == 0;
-            let label = escape_html(attribute(attrs, "label").unwrap_or_default());
-            let icon = attribute(attrs, "icon").map(icon_markup).unwrap_or_default();
-            format!(
-                "<button type=\"button\" role=\"tab\" class=\"mdrs-tab{}\" data-mdrs-tab-label=\"{label}\" aria-selected=\"{}\">{icon}{label}</button>",
-                if selected { " mdrs-is-active" } else { "" },
-                if selected { "true" } else { "false" }
-            )
-        })
-        .collect::<String>();
-    let panels = tabs
-        .iter()
-        .enumerate()
-        .map(|(index, (_, content))| {
-            format!(
-                "<div role=\"tabpanel\" class=\"mdrs-tab-panel\"{}>\n\n{}\n\n</div>",
-                if index == 0 { "" } else { " hidden" },
-                render_markdown_fragment(content.trim(), options)
-            )
-        })
-        .collect::<String>();
-    let actions = if name == "snippets" {
-        format!("<div class=\"{block}-actions\"></div>")
+    let mut buttons = String::new();
+    let mut panels = String::new();
+    for (index, tab) in frame.tabs.iter().enumerate() {
+        let selected = index == 0;
+        let label = escape_attr(attr(&tab.attrs, "label").unwrap_or_default());
+        let icon = icon_markup(attr(&tab.attrs, "icon"), icons);
+        let _ = write!(
+            buttons,
+            "<button type=\"button\" role=\"tab\" class=\"mdrs-tab{}\" data-mdrs-tab-label=\"{label}\" aria-selected=\"{selected}\">{icon}{label}</button>",
+            if selected { " mdrs-is-active" } else { "" },
+        );
+        let _ = write!(
+            panels,
+            "<div role=\"tabpanel\" class=\"mdrs-tab-panel\"{}>\n\n{}\n\n</div>",
+            if selected { "" } else { " hidden" },
+            trim_block(&tab.lines)
+        );
+    }
+    let key = if snippets {
+        frame.attr("key").unwrap_or_default()
+    } else {
+        ""
+    };
+    let key_attr = if key.is_empty() {
+        String::new()
+    } else {
+        format!(" data-mdrs-tab-key=\"{}\"", escape_attr(key))
+    };
+    let actions = if snippets {
+        format!("\n    <div class=\"{block}-actions\"></div>")
     } else {
         String::new()
     };
+    let hljs = if snippets { " hljs" } else { "" };
     format!(
-        "<div class=\"{block}\"{key}>\n<div class=\"{block}-header\" role=\"tablist\"><div class=\"{block}-nav\">{buttons}</div>{actions}</div>\n<div class=\"{block}-body\">{panels}</div>\n</div>"
+        "<div class=\"{block}\"{key_attr}>\n  <div class=\"{block}-header{hljs}\" role=\"tablist\">\n    <div class=\"{block}-nav\">\n      {buttons}\n    </div>{actions}\n  </div>\n  <div class=\"{block}-body\">\n    {panels}\n  </div>\n</div>"
     )
 }
 
-fn render_container(name: &str, attributes: &[(String, String)], body: &str) -> String {
+fn render_container(frame: &Frame, icons: &[String]) -> String {
+    let content = trim_block(&frame.lines);
+    let name = frame.name.as_str();
+    if is_note(name) {
+        return format!(
+            "<div class=\"mdrs-alert mdrs-alert--{name}\">\n  <div class=\"mdrs-alert-title\">\n    {}\n    <span>{}</span>\n  </div>\n  <div class=\"mdrs-alert-content\">\n\n{content}\n\n</div>\n</div>",
+            note_icon(name),
+            note_title(name)
+        );
+    }
     match name {
-        "details" => {
-            let summary = attribute(attributes, "summary").unwrap_or("Details");
-            format!(
-                "<details>\n<summary>{}</summary>\n\n{}\n\n</details>",
-                escape_html(summary),
-                body.trim()
-            )
-        }
-        "steps" => format!("<div class=\"mdrs-steps\">\n\n{}\n\n</div>", body.trim()),
         "callout" => {
-            let title = attribute(attributes, "title").unwrap_or("Callout");
-            let icon = attribute(attributes, "icon")
-                .map(icon_markup)
-                .unwrap_or_default();
+            let Some(title) = frame
+                .attr("title")
+                .map(str::trim)
+                .filter(|title| !title.is_empty())
+            else {
+                return directive_error(":::callout requires title=\"...\"");
+            };
+            let icon = icon_markup(frame.attr("icon"), icons);
             format!(
-                "<div class=\"mdrs-callout\">\n  <div class=\"mdrs-callout-title\">\n    {}<span>{}</span>\n  </div>\n  <div class=\"mdrs-callout-content\">\n\n{}\n\n</div>\n</div>",
-                icon,
-                escape_html(title),
-                body.trim()
+                "<div class=\"mdrs-callout\">\n  <div class=\"mdrs-callout-title\">\n    {icon}<span>{}</span>\n  </div>\n  <div class=\"mdrs-callout-content\">\n\n{content}\n\n</div>\n</div>",
+                escape_attr(title)
             )
         }
-        kind => {
-            let title = match kind {
-                "note" => "Note",
-                "tip" => "Tip",
-                "important" => "Important",
-                "warning" => "Warning",
-                _ => "Caution",
+        "details" => {
+            let Some(summary) = frame
+                .attr("summary")
+                .map(str::trim)
+                .filter(|summary| !summary.is_empty())
+            else {
+                return directive_error(":::details requires summary=\"...\"");
             };
             format!(
-                "<div class=\"mdrs-alert mdrs-alert--{kind}\">\n  <div class=\"mdrs-alert-title\">\n    {icon}\n    <span>{title}</span>\n  </div>\n  <div class=\"mdrs-alert-content\">\n\n{}\n\n</div>\n</div>",
-                body.trim(),
-                icon = note_icon(kind)
+                "<details>\n<summary>{}</summary>\n\n{content}\n\n</details>",
+                escape_attr(summary)
             )
         }
+        "steps" => format!("<div class=\"mdrs-steps\">\n\n{content}\n\n</div>"),
+        _ => render_tabs(frame, icons),
     }
+}
+
+fn strip_scheme(url: &str) -> Option<&str> {
+    let lower = url.get(..8).unwrap_or(url).to_ascii_lowercase();
+    if lower.starts_with("https://") {
+        Some(&url[8..])
+    } else if lower.starts_with("http://") {
+        Some(&url[7..])
+    } else {
+        None
+    }
+}
+
+fn strip_ci<'a>(value: &'a str, prefix: &str) -> Option<&'a str> {
+    value
+        .get(..prefix.len())
+        .filter(|head| head.eq_ignore_ascii_case(prefix))
+        .map(|_| &value[prefix.len()..])
+}
+
+fn embed_id(value: &str) -> Option<&str> {
+    let end = value
+        .find(|ch: char| !(is_word(ch) || ch == '-'))
+        .unwrap_or(value.len());
+    (end > 0).then(|| &value[..end])
+}
+
+fn youtube_id(url: &str) -> Option<&str> {
+    let rest = strip_scheme(url)?;
+    let rest = strip_ci(rest, "www.")
+        .or_else(|| strip_ci(rest, "m."))
+        .unwrap_or(rest);
+    if let Some(path) = strip_ci(rest, "youtube.com/") {
+        if let Some(query) = strip_ci(path, "watch?") {
+            let segment_end = query
+                .find(|ch: char| ch.is_whitespace() || ch == '#')
+                .unwrap_or(query.len());
+            let ampersands = query[..segment_end]
+                .match_indices('&')
+                .map(|(at, _)| at + 1);
+            let mut starts: Vec<usize> = ampersands.collect();
+            starts.reverse();
+            starts.push(0);
+            return starts
+                .into_iter()
+                .find_map(|start| strip_ci(&query[start..], "v=").and_then(embed_id));
+        }
+        return strip_ci(path, "shorts/")
+            .or_else(|| strip_ci(path, "embed/"))
+            .and_then(embed_id);
+    }
+    strip_ci(rest, "youtu.be/").and_then(embed_id)
+}
+
+fn codepen_ids(url: &str) -> Option<(&str, &str)> {
+    let rest = strip_ci(strip_scheme(url)?, "codepen.io/")?;
+    let user = embed_id(rest)?;
+    let pen = embed_id(strip_ci(&rest[user.len()..], "/pen/")?)?;
+    Some((user, pen))
+}
+
+fn render_embed(attrs: &Attrs) -> String {
+    let Some(url) = attr(attrs, "url")
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+    else {
+        return directive_error(":::embed requires url=\"...\"");
+    };
+    let embed = youtube_id(url)
+        .map(|id| format!("https://www.youtube.com/embed/{id}"))
+        .or_else(|| {
+            codepen_ids(url).map(|(user, pen)| {
+                format!("https://codepen.io/{user}/embed/{pen}?default-tab=result")
+            })
+        });
+    let Some(embed) = embed else {
+        return match sanitize_url(url).filter(|href| strip_scheme(href).is_some()) {
+            Some(href) => format!(
+                "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"mdrs-external-link\">{}{EXTERNAL_LINK_SVG}</a>",
+                escape_html(href),
+                escape_attr(url)
+            ),
+            None => escape_attr(url),
+        };
+    };
+    format!(
+        "<div class=\"mdrs-embed\"><iframe src=\"{embed}\" loading=\"lazy\" allowfullscreen title=\"Embedded content\"></iframe></div>"
+    )
+}
+
+struct Parser {
+    stack: Vec<Frame>,
+    icons: Vec<String>,
+}
+
+impl Parser {
+    fn top(&mut self) -> &mut Frame {
+        self.stack.last_mut().expect("root frame")
+    }
+
+    fn close_frame(&mut self) {
+        let frame = self.stack.pop().expect("frame");
+        let mut lines = vec![String::new()];
+        lines.extend(
+            render_container(&frame, &self.icons)
+                .split('\n')
+                .map(str::to_owned),
+        );
+        lines.push(String::new());
+        let lines = apply_frame_prefix(lines, &frame);
+        self.top().target().extend(lines);
+    }
+
+    fn close_literal(&mut self) {
+        let mut frame = self.stack.pop().expect("frame");
+        let mut lines = vec![std::mem::take(&mut frame.open_line)];
+        lines.append(&mut frame.lines);
+        for tab in &mut frame.tabs {
+            lines.push(std::mem::take(&mut tab.open_line));
+            lines.append(&mut tab.lines);
+        }
+        let lines = apply_frame_prefix(lines, &frame);
+        self.top().target().extend(lines);
+    }
+
+    fn resolve_line<'a>(&mut self, raw: &'a str) -> &'a str {
+        loop {
+            let mut line = raw;
+            let mut broken = None;
+            for (depth, frame) in self.stack.iter().enumerate().skip(1) {
+                match strip_frame_prefix(line, frame) {
+                    Some(next) => line = next,
+                    None => {
+                        broken = Some(depth);
+                        break;
+                    }
+                }
+            }
+            let Some(broken) = broken else {
+                return line;
+            };
+            while self.stack.len() > broken {
+                self.close_literal();
+            }
+        }
+    }
+}
+
+pub(crate) fn parse(markdown: &str) -> String {
+    let mut store = Store::default();
+    let text = protect_fenced_code(markdown, &mut store);
+    let text = protect_inline_code(&text, &mut store);
+    let attr_source = |value: &str| parse_attrs(&Store::strip_tokens(&store.restore(value)));
+    let mut parser = Parser {
+        stack: vec![Frame::new(String::new(), Vec::new(), String::new(), 0, 0)],
+        icons: crate::icons::declared(markdown),
+    };
+    for raw in text.split('\n') {
+        let line = parser.resolve_line(raw);
+        let bare = line.strip_suffix('\r').unwrap_or(line);
+        let (quote, indent, rest) = split_line_prefix(bare);
+        let depth = parser.stack.len();
+        let current = parser.top();
+        if quote == 0 && is_tab_container(&current.name) {
+            let open = tab_open(rest);
+            if open.is_some() || (current.in_tab && is_close(rest, "::")) {
+                current.in_tab = false;
+                if let Some(attrs) = open {
+                    current.tabs.push(Tab {
+                        attrs: attr_source(attrs),
+                        open_line: line.to_owned(),
+                        lines: Vec::new(),
+                    });
+                    current.in_tab = true;
+                }
+                continue;
+            }
+        }
+        if quote == 0 && is_close(rest, ":::") {
+            if depth == 1 {
+                current.lines.push(line.to_owned());
+            } else if is_block_container(&current.name) {
+                parser.close_frame();
+            } else {
+                parser.close_literal();
+                parser.top().target().push(line.to_owned());
+            }
+            continue;
+        }
+        let open = (depth <= MAX_CONTAINER_DEPTH)
+            .then(|| container_open(rest))
+            .flatten();
+        if let Some((name, attrs)) = open {
+            let frame = Frame::new(name, attr_source(attrs), line.to_owned(), quote, indent);
+            if frame.name == "embed" {
+                let lines = apply_frame_prefix(
+                    vec![String::new(), render_embed(&frame.attrs), String::new()],
+                    &frame,
+                );
+                parser.top().target().extend(lines);
+            } else {
+                parser.stack.push(frame);
+            }
+            continue;
+        }
+        current.target().push(line.to_owned());
+    }
+    while parser.stack.len() > 1 {
+        parser.close_literal();
+    }
+    let root = parser.stack.pop().expect("root frame");
+    let mut output = store.restore(&root.lines.join("\n"));
+    output.push('\n');
+    output
 }
 
 fn note_icon(kind: &str) -> &'static str {
@@ -386,192 +602,25 @@ fn note_icon(kind: &str) -> &'static str {
     }
 }
 
-fn icon_markup(name: &str) -> String {
-    let name = name.trim().to_ascii_lowercase();
-    if name.is_empty()
-        || !name
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '-')
-    {
-        return String::new();
-    }
-    format!("<span class=\"mdrs-icon mdrs-icon-{name}\" aria-hidden=\"true\"></span>")
+fn icon_markup(value: Option<&str>, icons: &[String]) -> String {
+    value
+        .filter(|value| icons.iter().any(|icon| icon == value))
+        .map_or(String::new(), crate::icons::markup)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::RenderOptions;
-
-    fn default_opts() -> ResolvedOptions {
-        ResolvedOptions::new(&RenderOptions::default())
-    }
+    use super::parse;
 
     #[test]
-    fn renders_note_and_details_directives() {
-        let source = ":::note\nA **note**.\n:::\n\n:::details summary=\"More\"\nHidden text.\n:::";
-        let output = render(source, &default_opts());
-        assert!(output.contains("mdrs-alert--note"));
-        assert!(output.contains("<strong>note</strong>"));
-        assert!(output.contains("<summary>More</summary>"));
-        assert!(output.contains("Hidden text."));
-    }
-
-    #[test]
-    fn does_not_parse_directives_inside_fenced_code() {
-        let source = "```md\n:::note\ntext\n:::\n```";
-        let output = render(source, &default_opts());
-        assert!(output.contains(":::note"));
-        assert!(!output.contains("mdrs-alert"));
-    }
-
-    #[test]
-    fn escapes_directive_attributes() {
-        let output = render(
-            ":::details summary=\"<script>\"\ncontent\n:::",
-            &default_opts(),
-        );
-        assert!(output.contains("&lt;script&gt;"));
-        assert!(!output.contains("<summary><script>"));
-    }
-
-    #[test]
-    fn renders_labeled_tabs_and_preserves_tab_code() {
-        let output = render(
-            ":::tabs\n::tab label=\"Rust\"\n`let x = 1;`\n::tab label=\"JS\"\nconst x = 1;\n:::",
-            &default_opts(),
-        );
-        assert!(output.contains("mdrs-tabs"));
-        assert!(output.contains("data-mdrs-tab-label=\"Rust\""));
-        assert!(output.contains("<code>let x = 1;</code>"));
-        assert!(output.contains("const x = 1;"));
-    }
-
-    #[test]
-    fn parses_attribute_forms() {
-        let attributes = parse_attributes(
-            "  bare label = \"two words\" single='x y' loose=value =stray key=\"unterminated",
-        );
-        let pairs: Vec<(&str, &str)> = attributes
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect();
-        assert_eq!(
-            pairs,
-            [
-                ("bare", ""),
-                ("label", "two words"),
-                ("single", "x y"),
-                ("loose", "value"),
-                ("stray", ""),
-                ("key", "unterminated")
-            ]
-        );
-        assert_eq!(attribute(&attributes, "label"), Some("two words"));
-        assert_eq!(attribute(&attributes, "missing"), None);
-    }
-
-    #[test]
-    fn leaves_unclosed_and_unknown_directives_as_text() {
-        let unclosed = render(":::note\nbody", &default_opts());
-        assert!(unclosed.contains(":::note"));
-        assert!(unclosed.contains("body"));
-        assert!(!unclosed.contains("mdrs-alert"));
-        let unknown = render(":::unknown\nbody\n:::", &default_opts());
-        assert!(!unknown.contains("mdrs-alert"));
-        let bare = render(":::\nbody", &default_opts());
-        assert!(bare.contains("body"));
-    }
-
-    #[test]
-    fn stops_nesting_at_the_depth_limit() {
-        let open = ":::note\n".repeat(MAX_CONTAINER_DEPTH + 2);
-        let close = ":::\n".repeat(MAX_CONTAINER_DEPTH + 2);
-        let output = render(&format!("{open}deep\n{close}"), &default_opts());
-        assert!(output.contains("mdrs-alert--note"));
-        assert!(output.contains(":::note"));
-    }
-
-    #[test]
-    fn renders_steps_callouts_and_every_alert_kind() {
-        let source = ":::steps\n1. one\n:::\n\n:::callout\nplain\n:::\n\n:::callout title=\"T\" icon=\"bad icon\"\nx\n:::\n\n:::tip\na\n:::\n\n:::important\na\n:::\n\n:::warning\na\n:::\n\n:::caution\na\n:::";
-        let output = render(source, &default_opts());
-        assert!(output.contains("mdrs-steps"));
-        assert!(output.contains("<span>Callout</span>"));
-        assert!(output.contains("<span>T</span>"));
-        assert!(!output.contains("bad icon"));
-        for kind in ["tip", "important", "warning", "caution"] {
-            assert!(output.contains(&format!("mdrs-alert--{kind}")), "{kind}");
+    fn expands_containers_like_the_typescript_engine() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../tests/fixtures/containers.json"))
+                .expect("fixture");
+        for case in &cases {
+            let source = case["source"].as_str().expect("source");
+            let expected = format!("{}\n", case["markdown"].as_str().expect("markdown"));
+            assert_eq!(parse(source), expected, "{source:?}");
         }
-        assert!(output.contains("mdrs-icon-lightbulb"));
-        assert!(output.contains("mdrs-icon-message-square-warning"));
-        assert!(output.contains("mdrs-icon-alert-triangle"));
-        assert!(output.contains("mdrs-icon-circle-alert"));
-    }
-
-    #[test]
-    fn renders_details_without_a_summary() {
-        let output = render(":::details\nx\n:::", &default_opts());
-        assert!(output.contains("<summary>Details</summary>"));
-    }
-
-    #[test]
-    fn renders_snippets_with_keys_icons_and_fenced_content() {
-        let source = ":::snippets key=\"lang\"\nignored before the first tab\n::tab label=\"Rust\" icon=\"rust\"\n```\n::tab label=\"fake\"\n:::\n```\n::tab label=\"Go\"\ngo\n:::";
-        let output = render(source, &default_opts());
-        assert!(output.contains("mdrs-snippets"));
-        assert!(output.contains("data-mdrs-tab-key=\"lang\""));
-        assert!(output.contains("mdrs-icon-rust"));
-        assert!(output.contains("mdrs-snippets-actions"));
-        assert!(output.contains("hidden"));
-        assert!(!output.contains("data-mdrs-tab-label=\"fake\""));
-    }
-
-    #[test]
-    fn closes_tabs_with_a_bare_double_colon() {
-        let html = render(
-            ":::tabs\n::tab label=\"npm\"\nnpm i\n::\n::tab label=\"bun\"\nbun add\n::\n:::",
-            &default_opts(),
-        );
-        assert!(!html.contains("::"));
-        assert!(html.contains("npm i"));
-        assert!(html.contains("bun add"));
-    }
-
-    #[test]
-    fn rejects_tabs_without_labels_and_keeps_unclosed_tabs_visible() {
-        let unlabeled = render(":::tabs\n::tab\nx\n:::", &default_opts());
-        assert!(unlabeled.contains("Tabs require at least one ::tab with a label."));
-        let empty = render(":::tabs\n:::", &default_opts());
-        assert!(empty.contains("Tabs require at least one ::tab with a label."));
-        let unclosed = render(":::tabs\n::tab label=\"A\"\nx", &default_opts());
-        assert!(unclosed.contains(":::tabs"));
-        assert!(unclosed.contains("data-mdrs-tab-label=\"A\""));
-        let lookalike = render(":::tabs\n::tabs label=\"A\"\n:::", &default_opts());
-        assert!(lookalike.contains("Tabs require"));
-    }
-
-    #[test]
-    fn ignores_fences_and_text_before_the_first_tab() {
-        let output = render(
-            ":::tabs\n```\nskipped\n```\n::tab label=\"A\"\nx\n:::",
-            &default_opts(),
-        );
-        assert!(output.contains("data-mdrs-tab-label=\"A\""));
-        assert!(!output.contains("skipped"));
-        let unclosed = render(":::tabs\nno tab here", &default_opts());
-        assert!(unclosed.contains("Tabs require"));
-    }
-
-    #[test]
-    fn closes_a_fence_before_resuming_container_parsing() {
-        let source = "~~~~\n```\n~~~~\n:::note\nafter\n:::";
-        let output = render(source, &default_opts());
-        assert!(output.contains("mdrs-alert--note"));
-        let tabs = render(
-            ":::tabs\n::tab label=\"A\"\n~~~~\n```\n~~~~\nx\n:::",
-            &default_opts(),
-        );
-        assert!(tabs.contains("mdrs-tabs"));
     }
 }

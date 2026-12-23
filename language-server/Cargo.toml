@@ -1,0 +1,21 @@
+[package]
+name = "mdrs-language-server"
+version = "0.1.0-alpha.8"
+authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
+edition = "2024"
+description = "Language server for MDRS (Markdown Rich Syntax): diagnostics, completions, hovers and navigation"
+readme = "README.md"
+documentation = "https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md"
+repository = "https://github.com/farhnkrnapratma/mdrs"
+license = "MIT OR Apache-2.0"
+keywords = ["mdrs", "markdown", "lsp", "language-server"]
+categories = ["development-tools", "text-editors"]
+
+[dependencies]
+crossbeam-channel = "0.5"
+lsp-server = "0.10.0"
+mdrs = { path = "..", version = "0.1.0-alpha.8", features = ["language"] }
+serde_json = "1.0.145"
+
+[lints]
+workspace = true

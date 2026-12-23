@@ -72,19 +72,11 @@ Order is fixed: optional YAML frontmatter on line 1, then the optional `:::defin
 
 ## Engine support
 
-The syntax above is what the MDRS syntax guide and the TypeScript engine (in Idstead, with `@mdrs/dom` in the browser) implement. The Rust renderer published as `@mdrs/core` 1.0.0-alpha6 and the `mdrs` crate is a port that does not support everything yet. When the target is `@mdrs/core` or the crate, avoid these or check the output:
+The syntax above is what the MDRS syntax guide and the TypeScript engine (in Idstead, with `@mdrs/dom` in the browser) implement. The Rust renderer published as `@mdrs/core` 0.1.0-alpha.8 and the `mdrs` crate renders every example in the syntax guide to the same HTML. Differences to keep in mind when the target is `@mdrs/core` or the crate:
 
-| Construct | `@mdrs/core` 1.0.0-alpha6 |
+| Construct | `@mdrs/core` 0.1.0-alpha.8 |
 | --- | --- |
-| `get()` live data | not available |
-| Expressions in `${…}` (`${n + 1}`, `${a ? b : c}`, paths like `${list[0]}`) | left as text: only `${name}` is replaced |
-| String expansion (`"Hi $name"`) and `this.` references in `:::define` | not evaluated |
-| Undefined variables | the render throws instead of showing a `[define error]` marker |
-| `:::math` display blocks | source text, not typeset (inline `$$…$$` is typeset) |
-| `:::embed` | empty container |
-| `.mp4`/`.webm` image syntax | `<img>`, not `<video>` |
-| Code fence `filename="…"` and `mark=…` | dropped |
-| `:::details` | unstyled `<details>` without `mdrs-` classes |
+| `get()` live data | answered by the caller's fetcher or a map of responses; the renderer never fetches on its own |
 | Charts | placeholder for a browser script, as in the TypeScript engine |
 | Mermaid | drawn to inline SVG by pelers; a diagram it cannot draw stays a placeholder |
 

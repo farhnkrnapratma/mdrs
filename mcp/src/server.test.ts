@@ -1,24 +1,30 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as renderer from '@mdrs/core';
+import { load } from '@mdrs/core/language';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { createServer, SECTIONS } from './server.ts';
+import { createServer, type Renderer, SECTIONS } from './server.ts';
 
-async function connect() {
+await load(readFileSync(fileURLToPath(import.meta.resolve('@mdrs/core/language/wasm'))));
+
+async function connect(using: Renderer = renderer) {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test', version: '0.0.0' });
-    await Promise.all([createServer(renderer).connect(serverSide), client.connect(clientSide)]);
+    await Promise.all([createServer(using).connect(serverSide), client.connect(clientSide)]);
     return client;
 }
 
-const call = async (name: string, args: Record<string, unknown> = {}) => {
-    const result = (await (await connect()).callTool({ name, arguments: args })) as {
+const callWith = async (using: Renderer, name: string, args: Record<string, unknown> = {}) => {
+    const result = (await (await connect(using)).callTool({ name, arguments: args })) as {
         content: { text: string }[];
         isError?: boolean;
         structuredContent?: Record<string, unknown>;
     };
     return { ...result, text: result.content[0].text };
 };
+const call = (name: string, args: Record<string, unknown> = {}) => callWith(renderer, name, args);
 
 describe('@mdrs/mcp', () => {
     test('lists the tools and the syntax resource', async () => {
@@ -44,10 +50,18 @@ describe('@mdrs/mcp', () => {
         const page = await call('render', { markdown: '## Title\n\n:::note\nHi\n:::' });
         expect(page.text).toContain('mdrs-alert--note');
         expect(page.structuredContent?.headings).toEqual([{ id: 'mdrs-title', text: 'Title', level: 2 }]);
-        const failed = await call('render', { markdown: ':::define\na: 1\n:::\n${missing}' });
+        const missing = await call('render', { markdown: ':::define\na: 1\n:::\n${missing}' });
+        expect(missing.text).toContain('[define error]');
+        const source = ":::define\nname: get('https://data.example/site.json', '.name')\n:::\nHi ${name}";
+        const responses = { 'https://data.example/site.json': { data: { name: 'Ada' } } };
+        expect((await call('render', { markdown: source, responses })).text).toContain('Hi Ada');
+        const boom = () => {
+            throw new Error('boom');
+        };
+        const broken = { prepareMarkdownPage: boom, prepareMarkdownPageWithResponses: boom };
+        const failed = await callWith(broken, 'render', { markdown: 'x' });
         expect(failed.isError).toBe(true);
-        expect(failed.text).toContain('missing');
-        expect((await call('render', { markdown: 'Hi', data: { a: 1 } })).text).toContain('<p>Hi</p>');
+        expect(failed.text).toBe('Render failed: boom');
     });
 
     test('syntax lists topics, returns sections and rejects unknown topics', async () => {

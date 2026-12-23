@@ -5,3 +5,15 @@ path = ["**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Farhan Kurnia Pratama"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+[[annotations]]
+path = ["src/icons/lucide.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Lucide Icons and Contributors"
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = ["src/icons/bootstrap.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2019-2024 The Bootstrap Authors"
+SPDX-License-Identifier = "MIT"

@@ -4,8 +4,8 @@ release = "bun run build:release"
 wasm = "bun run build:wasm"
 
 [check]
-default = "cargo fmt --check && cargo clippy --all-targets --all-features --locked -- -D warnings && cargo deny check"
-clippy = "cargo clippy --all-targets --all-features --locked -- -D warnings"
+default = "cargo fmt --check && cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && cargo deny check"
+clippy = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
 deny = "cargo deny check"
 
 [fmt]
@@ -13,10 +13,10 @@ default = "cargo fmt"
 check = "cargo fmt --check"
 
 [test]
-default = "cargo test --locked"
+default = "cargo test --locked --workspace"
 native = "bun run test:native"
 wasm = "bun run test:wasm"
-coverage = "cargo llvm-cov --locked --summary-only"
+coverage = "cargo llvm-cov --locked --workspace --summary-only"
 mcp = "cd mcp && bun install --frozen-lockfile && bun test"
 
 [verify]

@@ -42,6 +42,7 @@ The [MDRS syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/doc
 ```sh
 npm install @mdrs/core         # or: bun add @mdrs/core
 cargo add mdrs                 # Rust
+npm install --global @mdrs/cli # the mdrs-language-server command for editors
 ```
 
 The npm package ships prebuilt native addons for Linux, macOS and Windows, and WebAssembly for browsers.
@@ -58,6 +59,7 @@ const html = renderMarkdown("# Hello\n\nA **rich** document.");
 
 - [Usage](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-usage.md): the JavaScript API, browsers and WebAssembly, Rust
 - [Output](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-output.md): sanitized HTML, math and diagrams, and current limitations
+- [Language server](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md): editor support, and the analysis and highlight.js grammar as libraries
 - [MDRS syntax guide](https://github.com/farhnkrnapratma/idstead/tree/main/docs/08-mdrs)
 
 ## AI assistants
