@@ -1,6 +1,6 @@
 {
   "name": "@mdrs/core",
-  "version": "1.0.0-alpha6",
+  "version": "0.1.0-alpha.8",
   "description": "Renderer for MDRS (Markdown Rich Syntax), a superset of Markdown with callouts, tabs, math, diagrams and variables. Native addon for Node.js and Bun, WebAssembly for browsers.",
   "license": "MIT OR Apache-2.0",
   "author": "Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>",
@@ -13,38 +13,56 @@
     "url": "https://github.com/farhnkrnapratma/mdrs/issues"
   },
   "type": "module",
-  "main": "./index.js",
-  "types": "./index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./index.d.ts",
-      "browser": "./browser.js",
-      "default": "./index.js"
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
+      "default": "./dist/index.js"
     },
     "./lazy": {
-      "types": "./lazy.d.ts",
-      "default": "./lazy.js"
+      "types": "./dist/lazy.d.ts",
+      "default": "./dist/lazy.js"
+    },
+    "./sanitize": {
+      "types": "./dist/sanitize.d.ts",
+      "default": "./dist/sanitize.js"
+    },
+    "./language": {
+      "types": "./dist/language.d.ts",
+      "default": "./dist/language.js"
+    },
+    "./highlight": {
+      "types": "./dist/highlight.d.ts",
+      "default": "./dist/highlight.js"
     },
     "./wasm": "./wasm/mdrs_bg.wasm",
+    "./sanitize/wasm": "./wasm/mdrs_sanitize_bg.wasm",
+    "./language/wasm": "./wasm/mdrs_language_bg.wasm",
     "./package.json": "./package.json"
   },
   "files": [
-    "index.js",
+    "dist",
     "index.native.js",
-    "index.d.ts",
     "index.native.d.ts",
-    "path.js",
-    "browser.js",
-    "lazy.js",
-    "lazy.d.ts",
     "wasm/mdrs.js",
     "wasm/mdrs.d.ts",
     "wasm/mdrs_bg.wasm",
     "wasm/mdrs_bg.wasm.d.ts",
+    "wasm/mdrs_sanitize.js",
+    "wasm/mdrs_sanitize.d.ts",
+    "wasm/mdrs_sanitize_bg.wasm",
+    "wasm/mdrs_sanitize_bg.wasm.d.ts",
+    "wasm/mdrs_language.js",
+    "wasm/mdrs_language.d.ts",
+    "wasm/mdrs_language_bg.wasm",
+    "wasm/mdrs_language_bg.wasm.d.ts",
     "wasm/package.json",
     "README.md",
     "LICENSE-MIT",
-    "LICENSE-APACHE"
+    "LICENSE-APACHE",
+    "LICENSES"
   ],
   "keywords": [
     "markdown",
@@ -58,10 +76,13 @@
     "prepare": "bash .githooks/install.sh",
     "build": "napi build --platform --features napi --esm --js index.native.js --dts index.native.d.ts",
     "build:release": "napi build --platform --release --features napi --esm --js index.native.js --dts index.native.d.ts",
-    "build:wasm": "node scripts/build-wasm.mjs",
-    "test:bindings": "bun scripts/test-bindings.mjs",
+    "build:wasm": "node scripts/build-wasm.ts",
+    "test:bindings": "bun scripts/test-bindings.ts",
     "test:native": "bun run build:release && bun run test:bindings",
-    "test:wasm": "node scripts/test-wasm.mjs"
+    "test:wasm": "tsc && node scripts/test-wasm.ts",
+    "gen:fixtures": "bun scripts/gen-fixtures.ts",
+    "gen:icons": "bun scripts/gen-icons.ts",
+    "build:ts": "tsc"
   },
   "napi": {
     "binaryName": "mdrs",
@@ -84,10 +105,22 @@
   "publishConfig": {
     "access": "public"
   },
+  "peerDependencies": {
+    "highlight.js": "^11.12.0"
+  },
+  "peerDependenciesMeta": {
+    "highlight.js": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@napi-rs/cli": "^3.12.0",
-    "fallow": "^3.59.1"
+    "bootstrap-icons": "1.13.2",
+    "fallow": "^3.59.1",
+    "highlight.js": "^11.13.0",
+    "lucide-static": "1.90.0",
+    "typescript": "7.1.2"
   }
 }

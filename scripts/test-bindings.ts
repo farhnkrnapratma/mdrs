@@ -6,41 +6,58 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-function read(relativePath) {
+function read(relativePath: string): string {
   return readFileSync(join(root, relativePath), "utf8");
 }
 
-function check(condition, message) {
+function check(condition: unknown, message: string): asserts condition {
   if (!condition) {
     throw new Error(message);
   }
 }
 
 const packageJson = JSON.parse(read("package.json"));
-const declarations = read("index.d.ts");
+const declarations = read("ts/types.ts") + read("ts/path.ts");
 const nodeBinding = read("src/bindings/node.rs");
-const wasmBinding = read("src/bindings/wasm.rs");
+const wasmBinding = read("src/bindings/wasm.rs") + read("src/sanitize_bindings.rs");
 
 check(
-  packageJson.exports?.["."]?.types === "./index.d.ts",
-  "package exports must point to index.d.ts",
+  packageJson.exports?.["."]?.types === "./dist/index.d.ts",
+  "package exports must point to dist/index.d.ts",
 );
 check(
-  packageJson.files?.includes("index.d.ts"),
-  "package files must include index.d.ts",
+  packageJson.files?.includes("dist"),
+  "package files must include dist",
 );
 
 for (const name of [
+  "getUrls",
   "isMdrsPath",
   "renderMarkdown",
-  "renderMarkdownWithData",
+  "renderMarkdownWithResponses",
   "prepareMarkdownPage",
-  "prepareMarkdownPageWithData",
+  "prepareMarkdownPageWithResponses",
   "resolveDefines",
-  "resolveDefinesWithData",
+  "resolveDefinesWithResponses",
+  "renderMarkdownUnsafe",
+  "renderMarkdownUnsafeWithResponses",
+  "getValidationUrls",
+  "validateDefineForSaveWithResponses",
+  "sanitizeHtml",
+  "sanitizeUrl",
+  "decodeHtmlEntities",
+  "markdownToPlainText",
+  "usesLiveData",
+  "checkGetUrl",
+  "injectHeadingIds",
+  "prefixHashLinks",
+  "extractHeadingsJson",
+  "extractFrontmatterJson",
+  "importPostDocumentJson",
+  "extractDefineBlockJson",
 ]) {
   check(
-    declarations.includes(`function ${name}(`),
+    new RegExp(`\\b${name}\\(`).test(declarations),
     `missing declaration for ${name}`,
   );
   check(
@@ -53,7 +70,7 @@ for (const name of [
   );
 }
 
-for (const feature of ["napi", "wasm"]) {
+for (const feature of ["napi", "wasm", "wasm-sanitize", "language", "wasm-language"]) {
   const result = spawnSync(
     "cargo",
     ["check", "--locked", "--offline", "--features", feature],
@@ -96,7 +113,7 @@ const nodeRuntime = spawnSync(
 check(nodeRuntime.status === 0, "Node binding API smoke test failed");
 
 if (existsSync(join(root, "index.native.js"))) {
-  const packageEntry = await import(join(root, "index.js"));
+  const packageEntry = await import(join(root, "ts/index.ts"));
   check(
     typeof packageEntry.renderMarkdown === "function",
     "package must export native renderMarkdown",

@@ -1,5 +1,7 @@
-import { load, prepareMarkdownPage, prepareMarkdownPageWithData } from '@mdrs/core/lazy';
+import { load, prepareMarkdownPage, prepareMarkdownPageWithResponses } from '@mdrs/core/lazy';
+import { load as loadLanguage } from '@mdrs/core/language';
 import wasm from '../node_modules/@mdrs/core/wasm/mdrs_bg.wasm';
+import languageWasm from '../node_modules/@mdrs/core/wasm/mdrs_language_bg.wasm';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createServer } from './server.ts';
 
@@ -35,8 +37,8 @@ export default {
         if (!perClient.success || !overall.success) {
             return new Response('Too many requests', { status: 429, headers: { ...CORS, 'Retry-After': '60' } });
         }
-        await load(wasm);
-        const server = createServer({ prepareMarkdownPage, prepareMarkdownPageWithData });
+        await Promise.all([load(wasm), loadLanguage(languageWasm)]);
+        const server = createServer({ prepareMarkdownPage, prepareMarkdownPageWithResponses });
         const transport = new WebStandardStreamableHTTPServerTransport({
             sessionIdGenerator: undefined,
             enableJsonResponse: true

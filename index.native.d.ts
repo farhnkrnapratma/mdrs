@@ -7,51 +7,68 @@
  * flavor napi-rs can build is listed, because `NAPI_RS_NATIVE_LIBRARY_PATH`
  * can point the loader at a WASI artifact this package does not build itself.
  */
-export declare const __napiBindingTarget:
-  "native" | "wasm32-wasi" | "wasm32-wasip1";
+export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'
 
 export interface BindingHeadingItem {
-  id: string;
-  text: string;
-  level: number;
+  id: string
+  text: string
+  level: number
 }
 
 export interface BindingPreparedMarkdownPage {
-  html: string;
-  headings: Array<BindingHeadingItem>;
+  html: string
+  headings: Array<BindingHeadingItem>
 }
 
 export interface BindingRenderOptions {
-  internalOrigins?: Array<string>;
+  internalOrigins?: Array<string>
+  diagrams?: 'pelers' | 'placeholder'
 }
 
-export declare function isMdrsPath(path: string): boolean;
+export declare function checkGetUrl(value: string): string
 
-export declare function prepareMarkdownPage(
-  markdown: string,
-  options?: BindingRenderOptions | undefined | null,
-): BindingPreparedMarkdownPage;
+export declare function decodeHtmlEntities(text: string): string
 
-export declare function prepareMarkdownPageWithData(
-  markdown: string,
-  dataJson: string,
-  options?: BindingRenderOptions | undefined | null,
-): BindingPreparedMarkdownPage;
+export declare function extractDefineBlockJson(markdown: string): string
 
-export declare function renderMarkdown(
-  markdown: string,
-  options?: BindingRenderOptions | undefined | null,
-): string;
+export declare function extractFrontmatterJson(markdown: string): string
 
-export declare function renderMarkdownWithData(
-  markdown: string,
-  dataJson: string,
-  options?: BindingRenderOptions | undefined | null,
-): string;
+export declare function extractHeadingsJson(html: string): string
 
-export declare function resolveDefines(markdown: string): string;
+export declare function getUrls(markdown: string, responsesJson: string): Array<string>
 
-export declare function resolveDefinesWithData(
-  markdown: string,
-  dataJson: string,
-): string;
+export declare function getValidationUrls(markdown: string, responsesJson: string): Array<string>
+
+export declare function importPostDocumentJson(text: string): string
+
+export declare function injectHeadingIds(html: string): string
+
+export declare function isMdrsPath(path: string): boolean
+
+export declare function markdownToPlainText(markdown: string): string
+
+export declare function prefixHashLinks(html: string): string
+
+export declare function prepareMarkdownPage(markdown: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage
+
+export declare function prepareMarkdownPageWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): BindingPreparedMarkdownPage
+
+export declare function renderMarkdown(markdown: string, options?: BindingRenderOptions | undefined | null): string
+
+export declare function renderMarkdownUnsafe(markdown: string, options?: BindingRenderOptions | undefined | null): string
+
+export declare function renderMarkdownUnsafeWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): string
+
+export declare function renderMarkdownWithResponses(markdown: string, responsesJson: string, options?: BindingRenderOptions | undefined | null): string
+
+export declare function resolveDefines(markdown: string): string
+
+export declare function resolveDefinesWithResponses(markdown: string, responsesJson: string): string
+
+export declare function sanitizeHtml(html: string): string
+
+export declare function sanitizeUrl(href: string): string | null
+
+export declare function usesLiveData(markdown: string): boolean
+
+export declare function validateDefineForSaveWithResponses(markdown: string, responsesJson: string): string
