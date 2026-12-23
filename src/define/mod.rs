@@ -38,7 +38,7 @@ pub(crate) use {
 /// interpolations, as `validate_define_for_save` reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DefineIssue {
-    /// What is wrong, in the words the TypeScript engine uses.
+    /// What is wrong.
     pub message: String,
     /// The `:::define` entry the problem belongs to, when there is one.
     pub key: Option<String>,

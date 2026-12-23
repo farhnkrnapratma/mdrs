@@ -45,7 +45,7 @@ fn frontmatter_re() -> &'static Regex {
     })
 }
 
-/// Splits leading YAML frontmatter from a document, as the TypeScript `extractFrontmatter` does.
+/// Splits leading YAML frontmatter from a document.
 #[must_use]
 pub fn extract_frontmatter(markdown: &str) -> Frontmatter<'_> {
     let Some(found) = frontmatter_re().captures(markdown) else {
@@ -78,7 +78,7 @@ pub fn extract_frontmatter(markdown: &str) -> Frontmatter<'_> {
     }
 }
 
-/// Reads the post fields of an imported document, as the TypeScript `importPostDocument` does.
+/// Reads the post fields of an imported document.
 #[must_use]
 pub fn import_post_document(text: &str) -> ImportedPost {
     let Frontmatter { data, body, error } = extract_frontmatter(text);
@@ -491,7 +491,7 @@ mod tests {
     }
 
     #[test]
-    fn extracts_frontmatter_like_the_typescript_engine() {
+    fn extracts_frontmatter() {
         let found = extract_frontmatter("\u{feff}---  \r\ntitle: Hi\r\n...\r\nBody");
         assert_eq!(
             found.data,

@@ -1,6 +1,6 @@
 ---
 name: mdrs
-description: Write, edit and review MDRS (Markdown Rich Syntax, `.mdrs` files), the Markdown superset with `:::` directives (callouts, details, tabs, snippets, steps, embeds), extended task states, KaTeX math, Mermaid diagrams, charts, references, `:::define` variables, `${…}` interpolation, conditionals and `get()` live data. Use when a file ends in `.mdrs`, when content is rendered with `@mdrs/core`, `@mdrs/dom` or an Idstead site, or when the user asks for MDRS syntax.
+description: Write, edit and review MDRS (Markdown Rich Syntax, `.mdrs` files), the Markdown superset with `:::` directives (callouts, details, tabs, snippets, steps, embeds), extended task states, KaTeX math, Mermaid diagrams, charts, references, `:::define` variables, `${…}` interpolation, conditionals and `get()` live data. Use when a file ends in `.mdrs`, when content is rendered with the `mdrs` crate, `@mdrs/core` or `@mdrs/dom`, or when the user asks for MDRS syntax.
 ---
 
 # MDRS
@@ -70,14 +70,14 @@ Order is fixed: optional YAML frontmatter on line 1, then the optional `:::defin
 - **Code is never interpreted:** directives, math and interpolation inside code spans and fences stay literal. To show a fence that contains a fence, make the outer fence longer.
 - Every generated class and ID starts with `mdrs`; never invent other class names in raw HTML and expect styling.
 
-## Engine support
+## Renderer
 
-The syntax above is what the MDRS syntax guide and the TypeScript engine (in Idstead, with `@mdrs/dom` in the browser) implement. The Rust renderer published as `@mdrs/core` 0.1.0-alpha.8 and the `mdrs` crate renders every example in the syntax guide to the same HTML. Differences to keep in mind when the target is `@mdrs/core` or the crate:
+The rules above are what the reference renderer implements: the `mdrs` crate, published to npm as `@mdrs/core`. The [syntax guide](https://github.com/farhnkrnapratma/mdrs/tree/main/docs/04-syntax) shows every construct with the HTML it renders to. Keep in mind:
 
-| Construct | `@mdrs/core` 0.1.0-alpha.8 |
+| Construct | Behaviour |
 | --- | --- |
 | `get()` live data | answered by the caller's fetcher or a map of responses; the renderer never fetches on its own |
-| Charts | placeholder for a browser script, as in the TypeScript engine |
+| Charts | placeholder for a browser script, such as `@mdrs/dom` |
 | Mermaid | drawn to inline SVG by pelers; a diagram it cannot draw stays a placeholder |
 
 ## Check your work

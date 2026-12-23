@@ -55,8 +55,8 @@ fn replace_entity(text: &str, entity: &str, with: &str, ignore_case: bool) -> St
     output
 }
 
-/// Decodes the handful of HTML entities that page text and titles use, as the TypeScript
-/// `decodeHtmlEntities` does; other entities stay as they are.
+/// Decodes the handful of HTML entities that page text and titles use; other entities stay as
+/// they are.
 #[must_use]
 pub fn decode_html_entities(text: &str) -> String {
     ENTITIES
@@ -169,8 +169,7 @@ fn js_pattern(source: &str) -> String {
     )
 }
 
-/// Turns an MDRS document into plain text for feeds, search and text exports, as the
-/// TypeScript `markdownToPlainText` does.
+/// Turns an MDRS document into plain text for feeds, search and text exports.
 #[must_use]
 pub fn markdown_to_plain_text(markdown: &str) -> String {
     if markdown.is_empty() {

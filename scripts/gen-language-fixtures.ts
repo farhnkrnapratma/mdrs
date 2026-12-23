@@ -1,5 +1,6 @@
-// Records what the TypeScript language server returns for a corpus, so the Rust port can be
-// compared with it (`src/language/oracle_tests.rs`).
+// FROZEN. Records what the retired `@mdrs/language-server` package returns for a corpus. It
+// built `tests/fixtures/language.json`, now a regression snapshot (`src/language/tests.rs`);
+// that package is not the reference.
 //
 // bun scripts/gen-language-fixtures.ts <oracle-module> <cases.json> [documents...]
 //

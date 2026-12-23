@@ -45,7 +45,7 @@ fn compare(fixture: &Value) -> Vec<String> {
         if expected != actual {
             let source: String = source.chars().take(80).collect();
             failures.push(format!(
-                "{area} {source:?}\n  ts: {expected}\n  rs: {actual}"
+                "{area} {source:?}\n  expected: {expected}\n  actual:   {actual}"
             ));
         }
     };
@@ -180,7 +180,7 @@ fn compare(fixture: &Value) -> Vec<String> {
 }
 
 #[test]
-fn matches_the_typescript_api() {
+fn matches_the_api_fixture() {
     let fixture: Value =
         serde_json::from_str(include_str!("../tests/fixtures/api.json")).expect("fixture");
     let failures = compare(&fixture);
@@ -193,8 +193,8 @@ fn matches_the_typescript_api() {
 }
 
 #[test]
-#[ignore = "needs a corpus from scripts/gen-api-fixtures.ts in MDRS_API_CORPUS"]
-fn matches_the_typescript_api_on_a_corpus() {
+#[ignore = "needs a corpus from scripts/gen-ts-fixtures.ts in MDRS_API_CORPUS"]
+fn matches_the_api_fixture_on_a_corpus() {
     let path = std::env::var("MDRS_API_CORPUS").expect("MDRS_API_CORPUS");
     let fixture: Value =
         serde_json::from_str(&std::fs::read_to_string(path).expect("corpus")).expect("json");

@@ -28,7 +28,7 @@ tags: [mdrs, markdown]
 - The opening `---` must be line 1 (a byte-order mark is allowed, a blank line is not). It closes at the next `---` or `...`.
 - Invalid YAML, or YAML that is not a mapping, makes the block render as plain Markdown (a thematic break and text).
 - Nesting is limited to 16 levels. Frontmatter comes before `:::define`.
-- Idstead's post importer reads `title` (≤ 60 characters), `excerpt` (≤ 250) and `tags` (1–5, each ≤ 30).
+- `importPostDocument` (`import_post_document` in Rust) reads `title`, `excerpt` and `tags` (a list or a comma-separated string) for editors that import a file; length limits are the host's.
 
 ## Directives
 
