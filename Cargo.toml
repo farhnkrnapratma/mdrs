@@ -1,6 +1,6 @@
 [package]
 name = "mdrs"
-version = "1.0.0-alpha6"
+version = "1.0.0-alpha7"
 authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
 edition = "2024"
 description = "Renderer for MDRS (Markdown Rich Syntax), a superset of Markdown with callouts, tabs, math, diagrams and variables"
@@ -13,6 +13,8 @@ categories = ["parser-implementations", "text-processing"]
 include = [
   "/build.rs",
   "/src/**/*.rs",
+  "/src/icons/*.txt",
+  "/LICENSES/*.txt",
   "/README.md",
   "/LICENSE-MIT",
   "/LICENSE-APACHE",
@@ -26,23 +28,34 @@ name = "render"
 harness = false
 
 [dependencies]
-ammonia = "4.2.4"
 katex-rs = "0.4.0"
 napi = { version = "3", optional = true }
 napi-derive = { version = "3", optional = true }
 pelers = "1.0.0-alpha4"
 pulldown-cmark = "0.13.6"
+regex = "1.13.2"
 rustc-hash = "2.1"
 serde = { version = "1.0.229", features = ["derive"], optional = true }
 serde-wasm-bindgen = { version = "0.6.5", optional = true }
-serde_json = "1.0.145"
+serde_json = { version = "1.0.145", features = ["preserve_order"] }
 url = "2.5.8"
 wasm-bindgen = { version = "0.2.130", optional = true }
+yaml-rust2 = { version = "0.13.2", default-features = false }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+html5ever = "0.40.1"
 
 [features]
 default = []
 napi = ["dep:napi", "dep:napi-derive", "dep:napi-build"]
-wasm = ["dep:wasm-bindgen", "dep:serde", "dep:serde-wasm-bindgen"]
+# `wasm-sanitize` builds the small browser module with only the sanitizer exports.
+wasm-sanitize = ["dep:wasm-bindgen"]
+wasm = ["wasm-sanitize", "dep:serde", "dep:serde-wasm-bindgen"]
+# `language` adds the editor analysis behind `mdrs-language-server` and `@mdrs/core/language`.
+language = ["dep:serde"]
+# `wasm-language` builds the small browser module with only the language exports.
+wasm-language = ["language", "dep:wasm-bindgen"]
 
 [build-dependencies]
 napi-build = { version = "2", optional = true }
@@ -51,5 +64,11 @@ napi-build = { version = "2", optional = true }
 lto = "fat"
 codegen-units = 1
 
-[lints.clippy]
+[workspace]
+members = [".", "language-server"]
+
+[workspace.lints.clippy]
 format_push_string = "warn"
+
+[lints]
+workspace = true

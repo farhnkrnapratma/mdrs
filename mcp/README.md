@@ -28,7 +28,7 @@ It allows about 20 requests a minute per client IP and 30 a minute in total, and
 
 | Tool | Does |
 | --- | --- |
-| `check` | Reports syntax problems with line and column, using [`@mdrs/language-server`](https://github.com/farhnkrnapratma/mdrs-language-server) |
+| `check` | Reports syntax problems with line and column, using the language analysis in `@mdrs/core/language` |
 | `render` | Renders a document to sanitized HTML with `@mdrs/core` and lists its headings |
 | `syntax` | Returns one topic of the syntax reference, or the list of topics |
 | `directive` | Describes one directive's attributes and usage, or lists all directives |

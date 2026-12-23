@@ -1,5 +1,5 @@
 import type { PreparedMarkdownPage } from '@mdrs/core';
-import { analyze, DIRECTIVES, directiveSpec } from '@mdrs/language-server';
+import { analyze, DIRECTIVES, directiveSpec } from '@mdrs/core/language';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import syntax from '../../skills/mdrs/references/syntax.md' with { type: 'text' };
@@ -9,7 +9,7 @@ const MAX_INPUT = 500_000;
 
 export interface Renderer {
     prepareMarkdownPage(markdown: string): PreparedMarkdownPage;
-    prepareMarkdownPageWithData(markdown: string, dataJson: string): PreparedMarkdownPage;
+    prepareMarkdownPageWithResponses(markdown: string, responsesJson: string): PreparedMarkdownPage;
 }
 const SEVERITY = ['', 'error', 'warning', 'information', 'hint'];
 
@@ -35,6 +35,8 @@ export function checkDocument(markdown: string) {
 }
 
 export function createServer(renderer: Renderer) {
+    // `@mdrs/core/language` is WebAssembly: without load() its functions throw and DIRECTIVES stays empty.
+    if (DIRECTIVES.length === 0) throw new Error('Call load() from @mdrs/core/language before createServer()');
     const server = new McpServer(
         { name: 'mdrs', version: pkg.version },
         {
@@ -70,20 +72,20 @@ export function createServer(renderer: Renderer) {
         {
             title: 'Render MDRS',
             description:
-                'Render an MDRS document to sanitized HTML with @mdrs/core (the Rust renderer) and list its headings. get() live data is not available here.',
+                'Render an MDRS document to sanitized HTML with @mdrs/core (the Rust renderer) and list its headings. get() URLs are never fetched: pass their results in `responses`, or they render as errors.',
             inputSchema: {
                 markdown: z.string().max(MAX_INPUT).describe('The MDRS document'),
-                data: z
-                    .record(z.string(), z.unknown())
+                responses: z
+                    .record(z.string(), z.union([z.object({ data: z.unknown() }), z.object({ error: z.string() })]))
                     .optional()
-                    .describe('Values available to the document, as a JSON object')
+                    .describe('get() results by URL: { "data": value } or { "error": "message" }')
             },
             annotations: { readOnlyHint: true, openWorldHint: false }
         },
-        ({ markdown, data }) => {
+        ({ markdown, responses }) => {
             try {
-                const page = data
-                    ? renderer.prepareMarkdownPageWithData(markdown, JSON.stringify(data))
+                const page = responses
+                    ? renderer.prepareMarkdownPageWithResponses(markdown, JSON.stringify(responses))
                     : renderer.prepareMarkdownPage(markdown);
                 return {
                     ...text(page.html),
