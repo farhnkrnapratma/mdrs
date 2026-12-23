@@ -72,9 +72,9 @@ Order is fixed: optional YAML frontmatter on line 1, then the optional `:::defin
 
 ## Engine support
 
-The syntax above is what the MDRS syntax guide and the TypeScript engine (in Idstead, with `@mdrs/dom` in the browser) implement. The Rust renderer published as `@mdrs/core` 1.0.0-alpha7 and the `mdrs` crate renders every example in the syntax guide to the same HTML. Differences to keep in mind when the target is `@mdrs/core` or the crate:
+The syntax above is what the MDRS syntax guide and the TypeScript engine (in Idstead, with `@mdrs/dom` in the browser) implement. The Rust renderer published as `@mdrs/core` 0.1.0-alpha.8 and the `mdrs` crate renders every example in the syntax guide to the same HTML. Differences to keep in mind when the target is `@mdrs/core` or the crate:
 
-| Construct | `@mdrs/core` 1.0.0-alpha7 |
+| Construct | `@mdrs/core` 0.1.0-alpha.8 |
 | --- | --- |
 | `get()` live data | answered by the caller's fetcher or a map of responses; the renderer never fetches on its own |
 | Charts | placeholder for a browser script, as in the TypeScript engine |
