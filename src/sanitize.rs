@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::fmt::Write as _;
 const SAFE_URL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 const HTML_TAGS: &[&str] = &[
@@ -881,6 +882,8 @@ fn svg_case(name: &str) -> &str {
 pub(crate) fn sanitize_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut open: Vec<(String, bool)> = Vec::new();
+    // Open elements per name, so nesting checks and unmatched closing tags skip the stack scan.
+    let mut counts: HashMap<String, usize> = HashMap::new();
     let mut index = 0;
     while index < html.len() {
         let Some(lt) = html[index..].find('<').map(|offset| index + offset) else {
@@ -902,9 +905,14 @@ pub(crate) fn sanitize_html(html: &str) -> String {
         }
         if let Some((tag, used)) = match_close_tag(rest) {
             index += used;
-            if let Some(position) = open.iter().rposition(|(name, _)| *name == tag) {
+            if counts.get(&tag).is_some_and(|&count| count > 0) {
+                let position = open
+                    .iter()
+                    .rposition(|(name, _)| *name == tag)
+                    .expect("counted element is open");
                 while open.len() > position {
                     let (name, _) = open.pop().expect("open element");
+                    *counts.get_mut(&name).expect("counted element") -= 1;
                     let _ = write!(out, "</{}>", svg_case(&name));
                 }
             }
@@ -916,7 +924,7 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             continue;
         };
         index += used;
-        let in_svg = open.iter().any(|(name, _)| name == "svg");
+        let in_svg = counts.get("svg").is_some_and(|&count| count > 0);
         if DROP_WITH_CONTENT.contains(&tag.as_str()) && !(in_svg && tag == "title") {
             if tag == "plaintext" {
                 index = html.len();
@@ -950,6 +958,7 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             out.push('>');
         } else {
             out.push('>');
+            *counts.entry(tag.clone()).or_default() += 1;
             open.push((tag, cleaned.katex));
         }
     }
