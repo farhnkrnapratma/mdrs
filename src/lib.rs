@@ -39,6 +39,8 @@ pub mod language;
 mod language_bindings;
 #[cfg(test)]
 mod oracle_tests;
+#[cfg(test)]
+mod scaling_tests;
 /// The file extension used by MDRS documents, without the leading dot.
 pub const FILE_EXTENSION: &str = "mdrs";
 
