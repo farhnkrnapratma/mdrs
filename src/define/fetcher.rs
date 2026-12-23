@@ -7,6 +7,11 @@ use url::{Host, Url};
 ///
 /// The renderer validates each URL (https, no credentials, public host) and asks the
 /// fetcher for each distinct URL once per document, at most ten times.
+///
+/// That check reads only the URL text, so a public name that resolves to a private address
+/// passes it. A fetcher that runs on a server must resolve the name itself, refuse loopback,
+/// private, link-local and carrier-grade NAT addresses, and not follow redirects, or check
+/// every redirect target the same way.
 pub trait Fetcher {
     /// Returns the JSON document at `url`, or an error message shown in the document.
     fn get(&self, url: &str) -> Result<serde_json::Value, String>;
