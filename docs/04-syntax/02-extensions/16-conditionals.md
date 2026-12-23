@@ -73,7 +73,7 @@ Provider: ${if provider == "ga4"}Google Analytics${elif provider == "umami"}Umam
 
 ## What is not interpreted
 
-- Code spans, fenced code blocks and `:::verbatim` blocks: `:::if` and `${if}` stay literal there. See [Escaping](15-escaping.md).
+- Code spans, fenced code blocks and `:::literal` blocks: `:::if` and `${if}` stay literal there. See [Escaping](15-escaping.md).
 - `\${if x}` in a document with `:::define` renders `${if x}`.
 - `:::if` inside a blockquote or a list item is plain text; put the conditional around the whole blockquote or list.
 

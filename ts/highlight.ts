@@ -97,8 +97,8 @@ export function mdrsLanguage(hljs: HLJSApi): Language {
       if (match.index !== 0) response.ignoreMatch();
     },
   };
-  const VERBATIM: Mode = {
-    begin: /^ {0,3}(:{3,})verbatim[ \t]*$/,
+  const LITERAL: Mode = {
+    begin: /^ {0,3}(:{3,})literal[ \t]*$/,
     end: /^ {0,3}(:{3,})[ \t]*$/,
     beginScope: "keyword",
     endScope: "keyword",
@@ -181,7 +181,7 @@ export function mdrsLanguage(hljs: HLJSApi): Language {
     aliases: ["mdrs"],
     contains: [
       FRONTMATTER,
-      VERBATIM,
+      LITERAL,
       DEFINE,
       MATH_BLOCK,
       CONDITION,

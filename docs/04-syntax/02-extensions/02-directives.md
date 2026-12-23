@@ -94,8 +94,8 @@ Code spans and fenced code blocks are protected: a `:::note` line inside a code 
 | `:::references` | yes | [References](12-references.md) |
 | `:::define` | yes | [Variables](13-variables.md) |
 | `:::if` … `:::elif` … `:::else` … `:::endif` | `:::endif` | [Conditionals](16-conditionals.md) |
-| `:::verbatim` | yes | [Escaping](15-escaping.md) |
+| `:::literal` | yes | [Escaping](15-escaping.md) |
 
-`:::math`, `:::references`, `:::define`, `:::if` and `:::verbatim` are handled in earlier passes than the other directives (see [Rendering pipeline](../03-reference/02-rendering-pipeline.md)), so they follow slightly stricter rules, which are listed on their pages.
+`:::math`, `:::references`, `:::define`, `:::if` and `:::literal` are handled in earlier passes than the other directives (see [Rendering pipeline](../03-reference/02-rendering-pipeline.md)), so they follow slightly stricter rules, which are listed on their pages.
 
 Source: `src/containers.rs` (`parse_attrs`, `MAX_CONTAINER_DEPTH`).

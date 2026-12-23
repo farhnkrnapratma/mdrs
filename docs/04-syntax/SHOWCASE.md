@@ -324,9 +324,9 @@ MDRS renders math on the server[^katex] and diagrams in the browser[^mermaid]. C
 
 ## Showing MDRS source
 
-Code spans and code blocks never render MDRS: `:::note`, `${site}` and `$$x$$` stay literal. For whole examples, `:::verbatim` prints the source as-is, and a longer fence can hold a complete directive:
+Code spans and code blocks never render MDRS: `:::note`, `${site}` and `$$x$$` stay literal. For whole examples, `:::literal` prints the source as-is, and a longer fence can hold a complete directive:
 
-::::verbatim
+::::literal
 :::tip
 Directives open with `:::name` and close with `:::`.
 :::
