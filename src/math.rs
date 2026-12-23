@@ -337,7 +337,7 @@ mod tests {
     use super::extract;
 
     #[test]
-    fn extracts_math_like_the_typescript_engine() {
+    fn extracts_math_like_the_fixture() {
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../tests/fixtures/math.json")).expect("fixture");
         for case in &cases {

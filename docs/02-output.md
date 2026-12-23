@@ -8,4 +8,4 @@ The HTML is sanitized: raw HTML is reduced to a safe subset, event handlers are 
 
 ## Compatibility
 
-The Rust renderer is a port of the TypeScript engine described in the syntax guide, and every example in the syntax guide and the showcase document renders to the same HTML in both. `get(url, path)` is answered by a Rust `Fetcher`, or from JavaScript by an async fetcher or a map of responses (see [Usage](01-usage.md)).
+This renderer is the reference implementation of the [syntax guide](04-syntax/README.md). Every example in the guide and the showcase document is rendered by the test suite and compared with the stored output in `tests/fixtures/render.json`. `get(url, path)` is answered by a Rust `Fetcher`, or from JavaScript by an async fetcher or a map of responses (see [Usage](01-usage.md)).

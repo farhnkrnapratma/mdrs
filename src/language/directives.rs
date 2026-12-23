@@ -54,8 +54,7 @@ pub struct DirectiveSpec {
     pub docs: String,
 }
 
-const DOCS: &str =
-    "https://github.com/farhnkrnapratma/idstead/blob/main/docs/08-mdrs/02-extensions";
+const DOCS: &str = "https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/02-extensions";
 
 const ICON: AttributeSpec = AttributeSpec {
     name: "icon",

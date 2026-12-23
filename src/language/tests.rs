@@ -1,5 +1,6 @@
-//! Parity with the TypeScript language server, from `tests/fixtures/language.json`
-//! (`scripts/gen-language-fixtures.ts`).
+//! The language analysis against `tests/fixtures/language.json`. The fixture was recorded from
+//! the retired `@mdrs/language-server` package (`scripts/gen-language-fixtures.ts`) and is kept
+//! frozen as a regression snapshot.
 
 use serde_json::{Value, json};
 
@@ -82,7 +83,7 @@ fn non_empty(value: Value) -> Option<Value> {
 }
 
 #[test]
-fn matches_the_typescript_language_server() {
+fn matches_the_language_fixture() {
     let fixture = fixture();
     let values = fixture["values"].as_array().expect("values");
     let mut failures = Vec::new();
@@ -126,7 +127,7 @@ fn matches_the_typescript_language_server() {
             for key in got.as_object().expect("object").keys() {
                 if got[key] != want[key] {
                     failures.push(label(&format!(
-                        "analysis.{key}\n  rust: {}\n  ts:   {}",
+                        "analysis.{key}\n  rust:    {}\n  fixture: {}",
                         got[key], want[key]
                     )));
                 }
@@ -163,7 +164,7 @@ fn matches_the_typescript_language_server() {
                     .map(|id| values[usize::try_from(id).expect("id")].clone());
                 if result != want {
                     failures.push(label(&format!(
-                        "{name} at {}:{}\n  rust: {}\n  ts:   {}",
+                        "{name} at {}:{}\n  rust:    {}\n  fixture: {}",
                         position.line,
                         position.character,
                         result.unwrap_or_default(),
@@ -176,7 +177,7 @@ fn matches_the_typescript_language_server() {
 
     assert!(
         failures.is_empty(),
-        "{} differences from the TypeScript server:\n{}",
+        "{} differences from tests/fixtures/language.json:\n{}",
         failures.len(),
         failures
             .iter()

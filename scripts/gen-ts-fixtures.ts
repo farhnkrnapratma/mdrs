@@ -2,6 +2,14 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+// FROZEN. Regenerates the legacy fixtures api.json, containers.json, steps.json and math.json
+// from the retired TypeScript engine in idstead (`packages/mdrs/core`, or IDSTEAD_DIR). That
+// engine is not the reference: the Rust renderer is. These fixtures are kept as regression
+// snapshots and this script only to rebuild them; `bun run gen:fixtures` does not use it.
+//
+// bun scripts/gen-ts-fixtures.ts                      writes all four fixtures
+// bun scripts/gen-ts-fixtures.ts <output> <file>...   writes an API corpus for MDRS_API_CORPUS
+
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { containerCases, mathCases, renderCases, stepCases } from "./container-cases";
@@ -19,7 +27,7 @@ if (files.length) {
     sources.push(text, text.replace(/\n/g, "\r\n"));
   }
 } else {
-  const docs = join(idstead, "docs/08-mdrs");
+  const docs = "docs/04-syntax";
   const walk = (dir: string): string[] =>
     readdirSync(dir)
       .sort()
@@ -157,3 +165,30 @@ for (const source of sources) {
 }
 writeFileSync(output, `${JSON.stringify(fixture, null, files.length ? 0 : 1)}\n`);
 console.log(`${fixture.documents.length} documents written to ${output}`);
+
+if (!files.length) {
+  const { parseContainers } = (await import(
+    join(idstead, "packages/mdrs/core/src/render/containers.ts")
+  )) as { parseContainers: (markdown: string) => string };
+  const containers = containerCases.map((source) => ({ source, markdown: parseContainers(source) }));
+  writeFileSync("tests/fixtures/containers.json", `${JSON.stringify(containers, null, 2)}\n`);
+  console.log(`${containers.length} container cases written`);
+
+  const { parseSteps } = (await import(join(idstead, "packages/mdrs/core/src/render/steps.ts"))) as {
+    parseSteps: (html: string) => string;
+  };
+  const steps = stepCases.map((source) => ({ source, html: parseSteps(source) }));
+  writeFileSync("tests/fixtures/steps.json", `${JSON.stringify(steps, null, 2)}\n`);
+  console.log(`${steps.length} step cases written`);
+
+  const { extractMath } = (await import(join(idstead, "packages/mdrs/core/src/render/math.ts"))) as {
+    extractMath: (markdown: string, sources: Map<string, { source: string; display: boolean }>) => string;
+  };
+  const math = mathCases.map((source) => {
+    const sources = new Map<string, { source: string; display: boolean }>();
+    const markdown = extractMath(source, sources);
+    return { source, markdown, sources: [...sources.entries()].map(([key, value]) => ({ key, ...value })) };
+  });
+  writeFileSync("tests/fixtures/math.json", `${JSON.stringify(math, null, 2)}\n`);
+  console.log(`${math.length} math cases written`);
+}

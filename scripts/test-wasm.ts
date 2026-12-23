@@ -142,8 +142,8 @@ for (const href of ["https://x.test/a", "javascript:alert(1)", "/rel", "mailto:a
 }
 assert.equal(sanitize.decodeHtmlEntities(null), "");
 
-// The language module must reproduce the TypeScript language server's recorded results
-// (`tests/fixtures/language.json`, the oracle of `src/language/tests.rs`).
+// The language module must reproduce the native analysis's snapshot
+// (`tests/fixtures/language.json`, also checked by `src/language/tests.rs`).
 const language = await import("../dist/language.js");
 await language.load(readFileSync(join(root, "wasm/mdrs_language_bg.wasm")));
 const oracle = JSON.parse(
