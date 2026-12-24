@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
-const SAFE_URL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 const HTML_TAGS: &[&str] = &[
     "a",
     "abbr",
@@ -339,21 +338,7 @@ pub(crate) fn sanitize_url(href: &str) -> Option<&str> {
     if value.contains(['\u{e000}', '\u{e001}']) {
         return None;
     }
-    let probe: String = decode_entities(value)
-        .chars()
-        .filter(|&ch| ch as u32 > 32 && ch as u32 != 127)
-        .collect();
-    let scheme_end = probe.find(':');
-    if let Some(end) = scheme_end {
-        let scheme = &probe[..end];
-        let mut chars = scheme.chars();
-        let is_scheme = chars.next().is_some_and(|ch| ch.is_ascii_alphabetic())
-            && chars.all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '+' | '.' | '-'));
-        if is_scheme && !SAFE_URL_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) {
-            return None;
-        }
-    }
-    Some(value)
+    crate::kernel::url::url_scheme_allowed(decode_entities(value).as_bytes()).then_some(value)
 }
 
 fn push_attr(out: &mut String, name: &str, value: &str) {

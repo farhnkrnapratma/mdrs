@@ -1,0 +1,2 @@
+'mdrs.kernel.url.url_scheme_allowed_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'mdrs.kernel.url.rejects_dangerous' depends on axioms: [propext, Classical.choice, Quot.sound]
