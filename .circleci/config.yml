@@ -195,6 +195,85 @@ jobs:
               bunx --bun --no-install commitlint --from "$(git merge-base origin/main HEAD)" --to HEAD
             fi
 
+  # The Lean proofs about src/kernel (proofs/README.md). Mathlib comes prebuilt from its cache.
+  proofs:
+    executor: rust
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - lean-v1-{{ checksum "proofs/lean-toolchain" }}-{{ checksum "proofs/lake-manifest.json" }}
+      - run:
+          name: Install elan
+          command: |
+            if [ ! -x "$HOME/.elan/bin/elan" ]; then
+              curl -fsSL -o /tmp/elan.tar.gz https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+              tar -xzf /tmp/elan.tar.gz -C /tmp
+              /tmp/elan-init -y --default-toolchain none
+            fi
+            echo 'export PATH="$HOME/.elan/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: Build the proofs
+          working_directory: proofs
+          command: |
+            lake exe cache get
+            lake build
+      - run:
+          name: Check for sorry and unexpected axioms
+          working_directory: proofs
+          command: |
+            if git grep -nwE 'sorry|admit' -- Mdrs Mdrs.lean; then exit 1; fi
+            lake env lean Axioms.lean | diff - axioms.expected
+      - save_cache:
+          key: lean-v1-{{ checksum "proofs/lean-toolchain" }}-{{ checksum "proofs/lake-manifest.json" }}
+          paths:
+            - ~/.elan
+            - ~/.cache/mathlib
+
+  # Regenerates the Lean translation of src/kernel with the pinned Charon and Aeneas and fails if it
+  # differs from the committed files. Skipped unless the kernel or the translation changed. The
+  # tools have no binary cache, so the first run builds them (about 40 minutes) into a local Nix
+  # binary cache that later runs restore.
+  proofs-extract:
+    docker:
+      - image: nixos/nix:2.36.1
+    resource_class: large
+    environment:
+      AENEAS: github:aeneasverif/aeneas/e70d34ee2348bcac07f69e6ae5b0c874781d2965
+      NIX_CONFIG: |
+        experimental-features = nix-command flakes
+        extra-substituters = file:///root/nix-cache?trusted=true
+    steps:
+      - checkout
+      - run:
+          name: Skip unless the kernel or its translation changed
+          command: |
+            base=$(git merge-base HEAD origin/develop)
+            if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD~1; fi
+            if git diff --quiet "$base" HEAD -- src/kernel proofs/Mdrs/Types.lean proofs/Mdrs/Funs.lean scripts/extract-proofs.ts; then
+              circleci-agent step halt
+            fi
+      - restore_cache:
+          keys:
+            - nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
+      - run:
+          name: Build Charon and Aeneas
+          no_output_timeout: 60m
+          command: |
+            nix build -o /root/tools/charon "$AENEAS#charon"
+            nix build -o /root/tools/aeneas "$AENEAS#aeneas"
+            nix copy --to file:///root/nix-cache /root/tools/charon /root/tools/aeneas
+      - save_cache:
+          key: nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
+          paths:
+            - /root/nix-cache
+      - run:
+          name: Regenerate and compare
+          command: |
+            export PATH="/root/tools/charon/bin:/root/tools/aeneas/bin:$PATH"
+            nix shell nixpkgs#nodejs_24 --command node scripts/extract-proofs.ts
+            git diff --exit-code -- proofs/Mdrs
+
   # The builds below run on version tags (then publish) or on a manual run with release-builds set.
   build-linux:
     parameters:
@@ -474,6 +553,8 @@ workflows:
       - secrets
       - commitlint
       - extensions
+      - proofs
+      - proofs-extract
 
   release:
     jobs:

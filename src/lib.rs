@@ -33,6 +33,7 @@ mod api_oracle_tests;
 mod headings;
 mod icons;
 mod inline;
+mod kernel;
 #[cfg(feature = "language")]
 pub mod language;
 #[cfg(feature = "wasm-language")]
