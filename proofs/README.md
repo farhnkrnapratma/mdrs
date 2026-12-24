@@ -28,6 +28,21 @@ the code that runs.
   `to_lower`, and the loops `filtered`, `first_colon`, `is_scheme` and `prefix_is`, with termination
   and no integer overflow.
 
+### Heading ids (`src/kernel/slug.rs`, proofs in `Mdrs/Slug.lean`)
+
+`slug()` in `src/headings.rs` lowercases the heading text and drops characters with a Unicode
+regex; its result then passes through `id_bytes` before it becomes `id="mdrs-..."`.
+
+- **`id_bytes_spec`**: the output is exactly the input's bytes that are ASCII `a`-`z`, `0`-`9`,
+  `-` or `_`, or `0x80` and above, in order.
+- **`id_bytes_safe`**: no byte of the output is `"`, `'`, `<`, `>`, `&`, `=`, a backtick,
+  whitespace, a control character or DEL, so the id can never break out of its attribute, whatever
+  the lowercasing and the regex produce.
+- **`id_bytes_idem`**: running it again on its output changes nothing.
+
+Only ASCII bytes are dropped, and they never occur inside a multi-byte UTF-8 sequence, so the
+output stays valid UTF-8. On the slugs the regex produces today the filter changes nothing.
+
 The proofs use no `sorry` or `admit`. They depend only on Lean's standard axioms (`propext`,
 `Classical.choice`, `Quot.sound`); CI checks this with `Axioms.lean` against `axioms.expected`.
 
@@ -44,8 +59,12 @@ The proofs use no `sorry` or `admit`. They depend only on Lean's standard axioms
   `java script:x`, never let a dangerous one through.
 - **The tools.** Charon, Aeneas, the Lean kernel and the Aeneas Lean library are trusted. A bug in
   the translation would make the Lean model differ from the Rust code.
-- **Everything else in mdrs.** Rendering, HTML sanitizing outside URLs, heading slugs and depth
-  limits are not covered yet.
+- **The rest of heading ids.** Unicode lowercasing, the `\p{...}` character classes and agreement
+  with GitHub's slugger are covered by tests only. So is uniqueness after the `-1`, `-2`
+  suffixes. The `mdrs-` and `mdrs-heading-` prefixes and the numeric suffixes are a literal and
+  ASCII digits; a unit test checks that whole ids hold only id bytes.
+- **Everything else in mdrs.** Rendering, HTML sanitizing outside URLs and depth limits are not
+  covered yet.
 
 ## Versions
 
