@@ -10,7 +10,7 @@ bun add --global @mdrs/cli
 mdrs-language-server --version
 ```
 
-The command is a small launcher for the native binary in `@mdrs/cli-<platform>-<arch>`, which npm and bun install as an optional dependency for Linux, macOS and Windows on x64 and arm64. On other systems, build it with `cargo install mdrs-language-server`.
+The command is a small launcher for the native binary in `@mdrs/cli-<platform>-<arch>`, which npm and bun install as an optional dependency for Linux, macOS and Windows on x64 and arm64. On other systems, build it with `cargo install mdrs-language-server --version <version>`, using the latest version on [crates.io](https://crates.io/crates/mdrs-language-server).
 
 Editor setup is described in [docs/03-language-server.md](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md).
 

@@ -5,7 +5,7 @@
 ```mdrs
 [Link text](https://example.com)
 [With a title](https://example.com "Shown as a tooltip")
-[Relative link](/blog)
+[Relative link](04-lists.md)
 [Section on this page](#images)
 ```
 
