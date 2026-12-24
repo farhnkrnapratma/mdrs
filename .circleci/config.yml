@@ -240,10 +240,15 @@ jobs:
     resource_class: large
     environment:
       AENEAS: github:aeneasverif/aeneas/e70d34ee2348bcac07f69e6ae5b0c874781d2965
-      NIX_CONFIG: |
-        experimental-features = nix-command flakes
-        extra-substituters = file:///root/nix-cache?trusted=true
+      NIX_CONFIG: experimental-features = nix-command flakes
+      # The image's PATH has only the Nix profiles; CircleCI's agent lives in the system bin directories.
+      PATH: /root/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
     steps:
+      - run:
+          name: Install ssh for checkout
+          command: |
+            command -v git
+            nix-env -i "$(nix build --no-link --print-out-paths nixpkgs#openssh)"
       - checkout
       - run:
           name: Skip unless the kernel or its translation changed
@@ -260,8 +265,10 @@ jobs:
           name: Build Charon and Aeneas
           no_output_timeout: 60m
           command: |
-            nix build -o /root/tools/charon "$AENEAS#charon"
-            nix build -o /root/tools/aeneas "$AENEAS#aeneas"
+            cache=()
+            if [ -d /root/nix-cache ]; then cache=(--option extra-substituters 'file:///root/nix-cache?trusted=true'); fi
+            nix build "${cache[@]}" -o /root/tools/charon "$AENEAS#charon"
+            nix build "${cache[@]}" -o /root/tools/aeneas "$AENEAS#aeneas"
             nix copy --to file:///root/nix-cache /root/tools/charon /root/tools/aeneas
       - save_cache:
           key: nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
