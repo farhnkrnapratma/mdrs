@@ -90,7 +90,8 @@ Both jobs end early unless `src/kernel`, `proofs/` or `scripts/extract-proofs.ts
 pushes do not pay for them.
 
 - `proofs` downloads the prebuilt Mathlib, builds the proofs and compares the axioms. The Lean
-  toolchain and the compressed Mathlib files are kept in the CircleCI cache.
+  toolchain, the compressed Mathlib files and the built Aeneas library are kept in the CircleCI
+  cache, so only the first run after a version change compiles Aeneas.
 - `proofs-extract` regenerates the translation with the pinned tools and fails if it differs from
-  the committed files. The first run builds Charon and Aeneas (about 40 minutes); later runs restore
-  them from the CircleCI cache.
+  the committed files. It builds Charon and Aeneas on every run (about 40 minutes): their Nix
+  closure is about 12 GB, too large to cache.

@@ -212,6 +212,8 @@ jobs:
   # the toolchain and the compressed Mathlib files are kept in the CircleCI cache.
   proofs:
     executor: rust
+    # Building the Aeneas Lean library runs out of memory on medium.
+    resource_class: large
     steps:
       - checkout
       - skip-unless-proofs-changed
@@ -228,11 +230,22 @@ jobs:
             fi
             echo 'export PATH="$HOME/.elan/bin:$PATH"' >> "$BASH_ENV"
       - run:
+          name: Download Mathlib
+          working_directory: proofs
+          command: lake exe cache get
+      # Restored after `lake exe cache get` has cloned the packages, so lake finds the built
+      # library inside the checked-out Aeneas package and skips rebuilding it.
+      - restore_cache:
+          keys:
+            - lean-aeneas-v1-{{ checksum "proofs/lake-manifest.json" }}
+      - run:
           name: Build the proofs
           working_directory: proofs
-          command: |
-            lake exe cache get
-            lake build
+          command: lake build
+      - save_cache:
+          key: lean-aeneas-v1-{{ checksum "proofs/lake-manifest.json" }}
+          paths:
+            - proofs/.lake/packages/aeneas/backends/lean/.lake
       - run:
           name: Check for sorry and unexpected axioms
           working_directory: proofs
@@ -246,9 +259,9 @@ jobs:
             - ~/.cache/mathlib
 
   # Regenerates the Lean translation of src/kernel with the pinned Charon and Aeneas and fails if it
-  # differs from the committed files. Skipped unless the kernel or the proofs changed. The
-  # tools have no binary cache, so the first run builds them (about 40 minutes) into a local Nix
-  # binary cache that later runs restore.
+  # differs from the committed files. Skipped unless the kernel or the proofs changed. The tools
+  # have no binary cache and their closure is about 12 GB, so each run builds them (about 40
+  # minutes) instead of caching them.
   proofs-extract:
     machine:
       image: ubuntu-2404:current
@@ -261,25 +274,15 @@ jobs:
       - run:
           name: Install Nix
           command: |
-            printf 'experimental-features = nix-command flakes\ntrusted-users = root circleci\n' > /tmp/nix.conf
+            printf 'experimental-features = nix-command flakes\n' > /tmp/nix.conf
             curl -fsSL https://releases.nixos.org/nix/nix-2.36.1/install | sh -s -- --daemon --yes --nix-extra-conf-file /tmp/nix.conf
             echo '. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' >> "$BASH_ENV"
-      - restore_cache:
-          keys:
-            - nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
       - run:
           name: Build Charon and Aeneas
           no_output_timeout: 60m
           command: |
-            cache=()
-            if [ -d "$HOME/nix-cache" ]; then cache=(--option extra-substituters "file://$HOME/nix-cache?trusted=true"); fi
-            nix build "${cache[@]}" -o "$HOME/tools/charon" "$AENEAS#charon"
-            nix build "${cache[@]}" -o "$HOME/tools/aeneas" "$AENEAS#aeneas"
-            nix copy --to "file://$HOME/nix-cache" "$HOME/tools/charon" "$HOME/tools/aeneas"
-      - save_cache:
-          key: nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
-          paths:
-            - ~/nix-cache
+            nix build -o "$HOME/tools/charon" "$AENEAS#charon"
+            nix build -o "$HOME/tools/aeneas" "$AENEAS#aeneas"
       - run:
           name: Regenerate and compare
           command: |
