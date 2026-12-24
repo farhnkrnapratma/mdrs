@@ -57,8 +57,10 @@ const html = renderMarkdown("# Hello\n\nA **rich** document.");
 
 ## Documentation
 
-- [Usage](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-usage.md): the JavaScript API, browsers and WebAssembly, Rust
-- [Output](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-output.md): sanitized HTML, math, diagrams and icons
+- [Getting started](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-getting-started/README.md): installation and a first render
+- [Guides](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-guides/README.md): pages, live data, browsers and WebAssembly, storing HTML, Rust, AI assistants
+- [Reference](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/05-reference/README.md): the JavaScript and Rust APIs, options, output and command line
+- [Topics](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/06-topics/README.md): security, limits, compatibility and troubleshooting
 - [Language server](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md): editor support, and the analysis and highlight.js grammar as libraries
 - [MDRS syntax guide](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/README.md): every construct, with examples and the HTML they render to
 

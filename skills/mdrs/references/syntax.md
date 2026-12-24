@@ -6,7 +6,7 @@ Examples are fenced as `mdrs`. Each `##` section is one topic.
 
 MDRS starts from standard Markdown: paragraphs, ATX and setext headings, emphasis, strikethrough (`~~x~~`), code spans, fenced and indented code, links (inline, reference, autolinks), images, lists, task lists, blockquotes, tables with alignment, footnotes (`[^id]`) and thematic breaks all behave as in any Markdown renderer.
 
-- Headings get slug IDs from their text (`@mdrs/core` prefixes them with `mdrs-`); `##` to `####` feed the table of contents.
+- Headings get GitHub-style slug IDs from their text (`@mdrs/core` prefixes them with `mdrs-`); `##` to `####` feed the table of contents.
 - Raw HTML is reduced to a safe subset: event handlers, `<script>`, `<style>`, `<iframe>` and unsafe URLs (`javascript:`, `data:` outside images) are removed.
 - External links open in a new tab with `rel="noopener noreferrer"`.
 - The one deliberate change to plain Markdown is the extra task states (see Task states).
@@ -329,7 +329,7 @@ Written by **${author}**.
 - `url`: `https://`, no credentials, public host (no localhost, private or link-local ranges, no IP literals). The response must be 2xx, JSON, ≤ 256 KB, within 5 seconds; redirects are not followed; no cookies are sent.
 - `path`: jq-style, starting with `.`: `.name`, `.profile.name`, `.items[0].title`, `.["odd-key"]`.
 - The value must be a string, number or boolean. Each URL is fetched once per render; at most 10 distinct URLs per document.
-- In `@mdrs/core` 0.1.0-alpha.9 and the `mdrs` crate, `get()` is answered by the caller's fetcher or a map of responses; the renderer never fetches on its own.
+- In `@mdrs/core` 0.1.0-alpha.10 and the `mdrs` crate, `get()` is answered by the caller's fetcher or a map of responses; the renderer never fetches on its own.
 
 ## Escaping
 

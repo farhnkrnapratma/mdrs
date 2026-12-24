@@ -18,7 +18,7 @@ MDRS is its own project: the Rust renderer in this repository is the reference i
 | npm [`@mdrs/cli`](https://www.npmjs.com/package/@mdrs/cli) | The `mdrs-language-server` command, with a native binary per platform |
 | npm [`@mdrs/mcp`](https://www.npmjs.com/package/@mdrs/mcp) | An MCP server that lets agents render and check MDRS |
 
-`get()` is answered by the host: a Rust `Fetcher`, or from JavaScript an async fetcher or a map of responses ([Usage](../../01-usage.md)). Math is typeset by [katex-rs](https://crates.io/crates/katex-rs) and Mermaid diagrams are drawn by [pelers](https://github.com/farhnkrnapratma/pelers), both in Rust.
+`get()` is answered by the host: a Rust `Fetcher`, or from JavaScript an async fetcher or a map of responses ([Live data guide](../../02-guides/02-live-data.md)). Math is typeset by [katex-rs](https://crates.io/crates/katex-rs) and Mermaid diagrams are drawn by [pelers](https://github.com/farhnkrnapratma/pelers), both in Rust.
 
 ## Compatibility work
 
