@@ -329,7 +329,7 @@ Written by **${author}**.
 - `url`: `https://`, no credentials, public host (no localhost, private or link-local ranges, no IP literals). The response must be 2xx, JSON, ≤ 256 KB, within 5 seconds; redirects are not followed; no cookies are sent.
 - `path`: jq-style, starting with `.`: `.name`, `.profile.name`, `.items[0].title`, `.["odd-key"]`.
 - The value must be a string, number or boolean. Each URL is fetched once per render; at most 10 distinct URLs per document.
-- In `@mdrs/core` 0.1.0-alpha.9 and the `mdrs` crate, `get()` is answered by the caller's fetcher or a map of responses; the renderer never fetches on its own.
+- In `@mdrs/core` 0.1.0-alpha.10 and the `mdrs` crate, `get()` is answered by the caller's fetcher or a map of responses; the renderer never fetches on its own.
 
 ## Escaping
 

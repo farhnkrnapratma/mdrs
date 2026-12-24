@@ -5,9 +5,9 @@ All notable changes to MDRS are recorded here: the `mdrs` crate, `@mdrs/core`, `
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions are zero-based pre-releases
 until 1.0.0.
 
-## [Unreleased]
+## [0.1.0-alpha.10]
 
-### Changed
+### BREAKING
 
 - Heading ids follow GitHub's rules, so `#links` written against GitHub or github-slugger
   resolve. The heading text is decoded before it is slugged (`Raw <details>` gives
@@ -39,4 +39,5 @@ until 1.0.0.
   a fresh resolve of `mdrs` 0.1.0-alpha.8 fails; use 0.1.0-alpha.9.
 - `RenderOptions.internalOrigins` accepts a `readonly string[]` in the TypeScript types.
 
+[0.1.0-alpha.10]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.10
 [0.1.0-alpha.9]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.9

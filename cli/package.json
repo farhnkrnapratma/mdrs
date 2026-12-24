@@ -1,6 +1,6 @@
 {
   "name": "@mdrs/cli",
-  "version": "0.1.0-alpha.9",
+  "version": "0.1.0-alpha.10",
   "description": "Command-line tools for MDRS (Markdown Rich Syntax): the mdrs-language-server binary for editors.",
   "license": "MIT OR Apache-2.0",
   "author": "Farhan Kurnia Pratama",
@@ -38,12 +38,12 @@
     "prepack": "bun run build && cp ../LICENSE-MIT ../LICENSE-APACHE ."
   },
   "optionalDependencies": {
-    "@mdrs/cli-darwin-arm64": "0.1.0-alpha.9",
-    "@mdrs/cli-darwin-x64": "0.1.0-alpha.9",
-    "@mdrs/cli-linux-arm64": "0.1.0-alpha.9",
-    "@mdrs/cli-linux-x64": "0.1.0-alpha.9",
-    "@mdrs/cli-win32-arm64": "0.1.0-alpha.9",
-    "@mdrs/cli-win32-x64": "0.1.0-alpha.9"
+    "@mdrs/cli-darwin-arm64": "0.1.0-alpha.10",
+    "@mdrs/cli-darwin-x64": "0.1.0-alpha.10",
+    "@mdrs/cli-linux-arm64": "0.1.0-alpha.10",
+    "@mdrs/cli-linux-x64": "0.1.0-alpha.10",
+    "@mdrs/cli-win32-arm64": "0.1.0-alpha.10",
+    "@mdrs/cli-win32-x64": "0.1.0-alpha.10"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

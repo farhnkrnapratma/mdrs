@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "mdrs"
-version = "0.1.0-alpha.9"
+version = "0.1.0-alpha.10"
 dependencies = [
  "criterion",
  "html5ever",
@@ -768,7 +768,7 @@ dependencies = [
 
 [[package]]
 name = "mdrs-language-server"
-version = "0.1.0-alpha.9"
+version = "0.1.0-alpha.10"
 dependencies = [
  "crossbeam-channel",
  "lsp-server",
