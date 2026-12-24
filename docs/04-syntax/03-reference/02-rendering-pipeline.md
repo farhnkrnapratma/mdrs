@@ -42,7 +42,7 @@ The HTML is complete without JavaScript. A host that wants copy buttons, tab swi
 
 ## Public functions
 
-The Rust crate `mdrs` and the npm package `@mdrs/core` expose the same functions; JavaScript names are camelCase (`renderMarkdown` for `render_markdown`). See [Usage](../../01-usage.md) for each platform.
+The Rust crate `mdrs` and the npm package `@mdrs/core` expose the same functions; JavaScript names are camelCase (`renderMarkdown` for `render_markdown`). See the [JavaScript API](../../05-reference/01-javascript-api.md) and the [Rust API](../../05-reference/02-rust-api.md).
 
 | Rust | Purpose |
 | --- | --- |
@@ -58,7 +58,7 @@ The Rust crate `mdrs` and the npm package `@mdrs/core` expose the same functions
 | `markdown_to_plain_text`, `decode_html_entities` | A plain-text version of a document |
 | `uses_live_data` | Whether a document calls `get()` inside an active `:::define` or in a `:::if` condition |
 
-Pass a `Fetcher` to enable [`get()`](../02-extensions/14-live-data.md). From JavaScript, pass an async fetcher (`renderMarkdownWithFetcher`) or a map of responses (`renderMarkdownWithResponses`). Without one, `get()` renders an error marker. The renderer checks each URL with `check_get_url`, fetches each URL once per render and allows at most 10 different URLs per document before it calls the fetcher. Response size, timeouts and redirects are the fetcher's business; a fetcher that runs on a server should refuse private addresses and redirects ([Usage](../../01-usage.md)).
+Pass a `Fetcher` to enable [`get()`](../02-extensions/14-live-data.md). From JavaScript, pass an async fetcher (`renderMarkdownWithFetcher`) or a map of responses (`renderMarkdownWithResponses`). Without one, `get()` renders an error marker. The renderer checks each URL with `check_get_url`, fetches each URL once per render and allows at most 10 different URLs per document before it calls the fetcher. Response size, timeouts and redirects are the fetcher's business; a fetcher that runs on a server should refuse private addresses and redirects ([Live data guide](../../02-guides/02-live-data.md#a-safe-fetcher-on-a-server)).
 
 ## Render version
 
