@@ -287,7 +287,7 @@ fn skip_blank_lines(text: &str) -> &str {
 
 /// The version of the rendered output. It changes whenever the same document renders to
 /// different HTML, so stored renders made by an older version can be rebuilt.
-pub const RENDER_VERSION: u32 = 9;
+pub const RENDER_VERSION: u32 = 10;
 
 /// Renders a document without the final sanitizing pass. Only use the result after
 /// passing it through [`sanitize_html`] or when the input is fully trusted.

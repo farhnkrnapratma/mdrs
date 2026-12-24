@@ -95,7 +95,7 @@ for (const api of [native, wasm]) {
   assert.equal(api.decodeHtmlEntities(null), "");
   assert.throws(() => api.checkGetUrl("http://a.example"), (error: unknown) => error instanceof api.DefineError && /must use https/.test((error as Error).message));
   await assert.rejects(api.unavailableFetcher()("https://a.example/"), (error: unknown) => error instanceof api.DefineError);
-  assert.equal(api.RENDER_VERSION, 9);
+  assert.equal(api.RENDER_VERSION, 10);
   assert.equal(api.MAX_DOCUMENT_LENGTH, 500_000);
   checks += 5;
 }

@@ -59,8 +59,8 @@ A page usually shows the document title as its `<h1>`, so start sections at `##`
 
 After rendering, `injectHeadingIds` gives every heading an `id` built from its text and prefixed with `mdrs-`:
 
-1. Math is replaced by its TeX source, then HTML tags are stripped.
-2. The text is lowercased, everything except `a-z`, `0-9`, spaces and `-` is removed, spaces become `-`, and repeated `-` collapse.
+1. Math is replaced by its TeX source, HTML tags are stripped and entities are decoded, so `Raw <details>` is read as typed.
+2. The text is lowercased, and everything except letters and digits (in any script), `_`, `-` and spaces is removed. Each space becomes one `-`; nothing is trimmed or merged. These are GitHub's rules: `Don't` becomes `dont`, `Café` becomes `café` and `A - B` becomes `a---b`, as in a README on GitHub.
 3. The result is prefixed with `mdrs-`, so a heading can never take an ID the surrounding page already uses (a heading `## Main` becomes `mdrs-main`, not a second `main`).
 4. A duplicate ID gets `-1`, `-2`, … appended.
 5. A heading whose text leaves nothing behind, such as `## !!!`, gets `mdrs-heading-0`, `mdrs-heading-1`, …
