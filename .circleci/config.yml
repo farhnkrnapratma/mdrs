@@ -235,20 +235,12 @@ jobs:
   # tools have no binary cache, so the first run builds them (about 40 minutes) into a local Nix
   # binary cache that later runs restore.
   proofs-extract:
-    docker:
-      - image: nixos/nix:2.36.1
+    machine:
+      image: ubuntu-2404:current
     resource_class: large
     environment:
       AENEAS: github:aeneasverif/aeneas/e70d34ee2348bcac07f69e6ae5b0c874781d2965
-      NIX_CONFIG: experimental-features = nix-command flakes
-      # The image's PATH has only the Nix profiles; CircleCI's agent lives in the system bin directories.
-      PATH: /root/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
     steps:
-      - run:
-          name: Install ssh for checkout
-          command: |
-            command -v git
-            nix-env -i "$(nix build --no-link --print-out-paths 'nixpkgs#openssh^out')"
       - checkout
       - run:
           name: Skip unless the kernel or its translation changed
@@ -258,6 +250,12 @@ jobs:
             if git diff --quiet "$base" HEAD -- src/kernel proofs/Mdrs/Types.lean proofs/Mdrs/Funs.lean scripts/extract-proofs.ts; then
               circleci-agent step halt
             fi
+      - run:
+          name: Install Nix
+          command: |
+            printf 'experimental-features = nix-command flakes\ntrusted-users = root circleci\n' > /tmp/nix.conf
+            curl -fsSL https://releases.nixos.org/nix/nix-2.36.1/install | sh -s -- --daemon --yes --nix-extra-conf-file /tmp/nix.conf
+            echo '. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' >> "$BASH_ENV"
       - restore_cache:
           keys:
             - nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
@@ -266,18 +264,18 @@ jobs:
           no_output_timeout: 60m
           command: |
             cache=()
-            if [ -d /root/nix-cache ]; then cache=(--option extra-substituters 'file:///root/nix-cache?trusted=true'); fi
-            nix build "${cache[@]}" -o /root/tools/charon "$AENEAS#charon"
-            nix build "${cache[@]}" -o /root/tools/aeneas "$AENEAS#aeneas"
-            nix copy --to file:///root/nix-cache /root/tools/charon /root/tools/aeneas
+            if [ -d "$HOME/nix-cache" ]; then cache=(--option extra-substituters "file://$HOME/nix-cache?trusted=true"); fi
+            nix build "${cache[@]}" -o "$HOME/tools/charon" "$AENEAS#charon"
+            nix build "${cache[@]}" -o "$HOME/tools/aeneas" "$AENEAS#aeneas"
+            nix copy --to "file://$HOME/nix-cache" "$HOME/tools/charon" "$HOME/tools/aeneas"
       - save_cache:
           key: nix-aeneas-v1-e70d34ee2348bcac07f69e6ae5b0c874781d2965
           paths:
-            - /root/nix-cache
+            - ~/nix-cache
       - run:
           name: Regenerate and compare
           command: |
-            export PATH="/root/tools/charon/bin:/root/tools/aeneas/bin:$PATH"
+            export PATH="$HOME/tools/charon/bin:$HOME/tools/aeneas/bin:$PATH"
             nix shell nixpkgs#nodejs_24 --command node scripts/extract-proofs.ts
             git diff --exit-code -- proofs/Mdrs
 
