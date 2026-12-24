@@ -1,0 +1,18 @@
+[package]
+name = "zed-mdrs"
+version = "0.1.10"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Zed extension for MDRS: starts mdrs-language-server"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+sha2 = "0.11.3"
+zed_extension_api = "0.7.0"
+
+# Own workspace: Zed builds this crate on its own, inside the mdrs checkout.
+[workspace]

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "MDRS",
+  "scopeName": "source.mdrs",
+  "patterns": [
+    { "include": "#frontmatter" },
+    { "include": "#directive-open" },
+    { "include": "#directive-close" },
+    { "include": "text.html.markdown" }
+  ],
+  "repository": {
+    "frontmatter": {
+      "begin": "\\A(---)\\s*$",
+      "beginCaptures": { "1": { "name": "punctuation.definition.frontmatter.mdrs" } },
+      "end": "^(---|\\.\\.\\.)\\s*$",
+      "endCaptures": { "1": { "name": "punctuation.definition.frontmatter.mdrs" } },
+      "contentName": "meta.embedded.block.frontmatter",
+      "patterns": [{ "include": "source.yaml" }]
+    },
+    "directive-open": {
+      "match": "^\\s*(:{3,})\\s*([A-Za-z][A-Za-z-]*)(.*)$",
+      "name": "meta.directive.open.mdrs",
+      "captures": {
+        "1": { "name": "punctuation.definition.directive.mdrs" },
+        "2": { "name": "entity.name.tag.directive.mdrs" },
+        "3": { "patterns": [{ "include": "#attribute" }] }
+      }
+    },
+    "directive-close": {
+      "match": "^\\s*(:{3,})\\s*$",
+      "name": "meta.directive.close.mdrs",
+      "captures": { "1": { "name": "punctuation.definition.directive.mdrs" } }
+    },
+    "attribute": {
+      "match": "([A-Za-z_][\\w-]*)(=)(\"[^\"]*\"|'[^']*'|[^\\s\"']+)",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.mdrs" },
+        "2": { "name": "punctuation.separator.key-value.mdrs" },
+        "3": { "name": "string.quoted.mdrs" }
+      }
+    }
+  }
+}

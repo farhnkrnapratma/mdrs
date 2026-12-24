@@ -334,6 +334,85 @@ jobs:
           path: artifacts/release
           destination: language-server
 
+  extensions:
+    executor: rust
+    steps:
+      - checkout
+      - setup-bun
+      - run: bun extensions/version.ts --check
+      - run: bun test extensions/version.test.ts
+      - run:
+          name: VS Code extension
+          command: |
+            cd extensions/vscode
+            bun install --frozen-lockfile
+            bun run check
+            bun run test
+            bun run build
+      - run:
+          name: Zed extension
+          command: |
+            cd extensions/zed
+            rustup target add wasm32-wasip2
+            cargo fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            cargo test --locked
+            cargo build --locked --release --target wasm32-wasip2
+
+  # Platform VSIX files (with the server bundled), a universal VSIX (downloads the server) and the
+  # Zed extension source, for the GitHub release; then the Marketplace and Open VSX.
+  extensions-release:
+    executor: rust
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
+      - setup-bun
+      - run:
+          name: Package the VS Code extension
+          command: |
+            cd extensions/vscode
+            bun install --frozen-lockfile
+            bun run build
+            cp ../../LICENSE-MIT ../../LICENSE-APACHE .
+            version=$(node -p "require('./package.json').mdrsServerVersion")
+            case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
+            mkdir -p ../../artifacts/extensions
+            for pair in linux-x64:x86_64-unknown-linux-musl linux-arm64:aarch64-unknown-linux-musl \
+                        alpine-x64:x86_64-unknown-linux-musl alpine-arm64:aarch64-unknown-linux-musl \
+                        darwin-x64:x86_64-apple-darwin darwin-arm64:aarch64-apple-darwin \
+                        win32-x64:x86_64-pc-windows-msvc win32-arm64:aarch64-pc-windows-msvc; do
+              vs=${pair%%:*}; rust=${pair#*:}; exe=; case "$rust" in *windows*) exe=.exe ;; esac
+              rm -rf server && mkdir server
+              cp "../../artifacts/cli-$rust/mdrs-language-server$exe" "server/"
+              chmod +x "server/mdrs-language-server$exe"
+              bunx vsce package --no-dependencies $pre --target "$vs" -o "../../artifacts/extensions/mdrs-vscode-$version-$vs.vsix"
+            done
+            rm -rf server
+            bunx vsce package --no-dependencies $pre -o "../../artifacts/extensions/mdrs-vscode-$version-universal.vsix"
+      - run:
+          name: Package the Zed extension source
+          command: |
+            version=$(cat extensions/zed/src/server_version.txt)
+            tar -czf "artifacts/extensions/mdrs-zed-$version.tar.gz" -C extensions zed
+            (cd artifacts/extensions && sha256sum *.vsix *.tar.gz > SHA256SUMS)
+      - store_artifacts:
+          path: artifacts/extensions
+          destination: extensions
+      - run:
+          name: Publish to the VS Code Marketplace and Open VSX
+          command: |
+            if [ -z "${VSCE_PAT:-}" ] || [ -z "${OVSX_PAT:-}" ]; then
+              echo "VSCE_PAT or OVSX_PAT is not set in the vscode-publish context: skipping publish" >&2
+              exit 0
+            fi
+            case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
+            cd artifacts/extensions
+            for vsix in mdrs-vscode-*.vsix; do
+              bunx --bun @vscode/vsce@4.1.1 publish $pre --packagePath "$vsix" --pat "$VSCE_PAT"
+              bunx --bun ovsx@1.5.0 publish $pre --packagePath "$vsix" --pat "$OVSX_PAT"
+            done
+
 workflows:
   ci:
     when:
@@ -346,6 +425,7 @@ workflows:
           context: codecov
       - secrets
       - commitlint
+      - extensions
 
   release:
     jobs:
@@ -384,6 +464,15 @@ workflows:
             - build-riscv64gc-unknown-linux-gnu
             - build-macos
             - build-windows
+          filters:
+            tags:
+              only: /^v.*/
+            branches:
+              ignore: /.*/
+      - extensions-release:
+          context: vscode-publish
+          requires:
+            - publish
           filters:
             tags:
               only: /^v.*/
