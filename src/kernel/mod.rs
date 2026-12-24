@@ -8,4 +8,6 @@
 
 // Range `contains` goes through `RangeInclusive`, which Aeneas does not model.
 #[allow(clippy::manual_range_contains)]
+pub(crate) mod slug;
+#[allow(clippy::manual_range_contains)]
 pub(crate) mod url;

@@ -21,6 +21,90 @@ set_option maxRecDepth 2048
 
 namespace mdrs
 
+/-- [mdrs::kernel::slug::is_id_byte]:
+    Source: 'src/kernel/slug.rs', lines 9:0-15:1
+    Visibility: public -/
+def kernel.slug.is_id_byte (byte : Std.U8) : Result Bool := do
+  if 97#u8 <= byte
+  then
+    if byte <= 122#u8
+    then ok true
+    else
+      if 48#u8 <= byte
+      then
+        if byte <= 57#u8
+        then ok true
+        else
+          if byte = 45#u8
+          then ok true
+          else if byte = 95#u8
+               then ok true
+               else ok (byte >= 128#u8)
+      else
+        if byte = 45#u8
+        then ok true
+        else if byte = 95#u8
+             then ok true
+             else ok (byte >= 128#u8)
+  else
+    if 48#u8 <= byte
+    then
+      if byte <= 57#u8
+      then ok true
+      else
+        if byte = 45#u8
+        then ok true
+        else if byte = 95#u8
+             then ok true
+             else ok (byte >= 128#u8)
+    else
+      if byte = 45#u8
+      then ok true
+      else if byte = 95#u8
+           then ok true
+           else ok (byte >= 128#u8)
+
+/-- [mdrs::kernel::slug::id_bytes]: loop body 0:
+    Source: 'src/kernel/slug.rs', lines 21:4-26:5
+    Visibility: public -/
+@[rust_loop_body]
+def kernel.slug.id_bytes_loop.body
+  (slug : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i1 := Slice.len slug
+  if i < i1
+  then
+    let i2 ← Slice.index_usize slug i
+    let b ← kernel.slug.is_id_byte i2
+    let out1 ← if b
+                 then alloc.vec.Vec.push out i2
+                 else ok out
+    let i3 ← i + 1#usize
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [mdrs::kernel::slug::id_bytes]: loop 0:
+    Source: 'src/kernel/slug.rs', lines 21:4-26:5
+    Visibility: public -/
+@[rust_loop]
+def kernel.slug.id_bytes_loop
+  (slug : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, i1) => kernel.slug.id_bytes_loop.body slug out1 i1)
+    (out, i)
+
+/-- [mdrs::kernel::slug::id_bytes]:
+    Source: 'src/kernel/slug.rs', lines 18:0-28:1
+    Visibility: public -/
+@[reducible]
+def kernel.slug.id_bytes
+  (slug : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  kernel.slug.id_bytes_loop slug (alloc.vec.Vec.new Std.U8) 0#usize
+
 /-- [mdrs::kernel::url::is_dropped]:
     Source: 'src/kernel/url.rs', lines 10:0-12:1
     Visibility: public -/

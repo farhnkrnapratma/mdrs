@@ -61,9 +61,11 @@ fn slug(content: &str) -> String {
     let source = replace_katex_with_source(content);
     let text = re!(r"<[^>]*>").replace_all(&source, "");
     let lower = decode_entities(&text).to_lowercase();
-    re!(r"[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc} -]")
+    let slug = re!(r"[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc} -]")
         .replace_all(&lower, "")
-        .replace(' ', "-")
+        .replace(' ', "-");
+    String::from_utf8(crate::kernel::slug::id_bytes(slug.as_bytes()))
+        .expect("dropping ASCII bytes keeps UTF-8 valid")
 }
 
 struct Heading<'a> {
@@ -243,6 +245,30 @@ mod tests {
             "<h2 id=\"mdrs-a-b\">A b</h2><h2 id=\"mdrs-a-b-1\">A b</h2><h3 data-id=\"x\">K</h3><h2 id=\"mdrs-heading-0\">!</h2><h2>a\nb</h2><h1 id=\"mdrs-a-b-1\">i</h1>"
         );
         assert_eq!(inject_heading_ids("<h2>open"), "<h2>open");
+    }
+
+    #[test]
+    fn writes_ids_of_id_bytes_only() {
+        let html = inject_heading_ids(
+            "<h2>A \"b\" &amp; c</h2><h2>A \"b\" &amp; c</h2><h2>!</h2><h2>Ⅻ x² snake_case</h2><h2>Café</h2>",
+        );
+        let ids: Vec<_> = re!(r#"id="([^"]*)""#)
+            .captures_iter(&html)
+            .map(|id| id[1].to_owned())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "mdrs-a-b--c",
+                "mdrs-a-b--c-1",
+                "mdrs-heading-0",
+                "mdrs-ⅻ-x-snake_case",
+                "mdrs-café"
+            ]
+        );
+        for id in ids {
+            assert!(id.bytes().all(crate::kernel::slug::is_id_byte), "{id:?}");
+        }
     }
 
     #[test]
