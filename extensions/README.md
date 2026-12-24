@@ -27,7 +27,15 @@ On a `v*` tag, CircleCI (`extensions-release`, after `publish`):
 
 1. Packages one `.vsix` per platform with the server inside, plus a universal `.vsix` that downloads it.
 2. Packs the Zed extension source and writes `SHA256SUMS`. All of these are job artifacts to attach to the GitHub release.
-3. Publishes every `.vsix` to the Marketplace and Open VSX, as a pre-release for `-alpha`/`-beta`/`-rc` tags. This needs `VSCE_PAT` and `OVSX_PAT` in the `vscode-publish` context; without them the step is skipped.
+3. `extensions-publish` publishes every `.vsix` to the Marketplace and Open VSX, as a pre-release for `-alpha`/`-beta`/`-rc` tags.
+
+The Marketplace accepts no token from CircleCI: global Azure DevOps PATs are retired on 2027-01-27. The job signs in to Microsoft Entra ID instead, with the app registration `mdrs-vsce-publish` (`AZURE_CLIENT_ID` and `AZURE_TENANT_ID` in the `vscode-publish` context). Its federated credential trusts CircleCI OIDC tokens of this project:
+
+- Issuer: `https://oidc.circleci.com/org/<organization id>`
+- Subject: `org/<organization id>/project/<project id>/user/<user id>` (the V1 token, so only releases started by that CircleCI user can publish)
+- Audience: `api://AzureADTokenExchange`
+
+The identity is a Contributor of the `farhnkrnapratma` publisher. To find its id, trigger a pipeline with `azure-whoami: true`. Open VSX still takes `OVSX_PAT`; without it that step is skipped.
 
 Zed builds extensions from source. To release one, point the `mdrs` submodule of `zed-industries/extensions` at the tag and set `version` in its `extensions.toml`:
 
