@@ -2,6 +2,11 @@
 
 `mdrs-language-server` is a [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) server for MDRS. It works in any editor with an LSP client. The same analysis is also available as a library, in Rust and as WebAssembly, so an editor can run it in place.
 
+## Prerequisites
+
+- An editor with a Language Server Protocol client: Neovim, Helix, VS Code, VSCodium, Zed or another.
+- Node.js 20 or newer for `@mdrs/cli`, or Rust 1.85 or newer for `cargo install`.
+
 ## Install
 
 ```sh
@@ -116,7 +121,7 @@ import { fileURLToPath } from "node:url";
 await load(readFileSync(fileURLToPath(import.meta.resolve("@mdrs/core/language/wasm"))));
 ```
 
-The module file is exported as `@mdrs/core/language/wasm`. The other functions are `documentSymbols`, `foldingRanges`, `definition`, `references`, `documentHighlights`, `directiveSpec`, `getUrlProblem` and `getPathProblem`. They return the same shapes as the retired `@mdrs/language-server` package.
+The module file is exported as `@mdrs/core/language/wasm`. The other functions are `documentSymbols`, `foldingRanges`, `definition`, `references`, `documentHighlights`, `directiveSpec`, `getUrlProblem` and `getPathProblem`.
 
 In Rust, the analysis is `mdrs::language`, behind the `language` feature:
 
@@ -136,9 +141,21 @@ hljs.registerLanguage("mdrs", mdrsLanguage);
 hljs.highlight(':::callout title="Note"\nHi ${name}\n:::', { language: "mdrs" });
 ```
 
-## Migrating from `@mdrs/language-server`
+## Troubleshooting
 
-This server replaces the retired Node.js package `@mdrs/language-server`, and gives the same results on about 250 documents and 63,000 cursor positions, except in two ways:
+| Problem | Fix |
+| --- | --- |
+| `cargo install mdrs-language-server` cannot find the crate | `cargo install` skips pre-releases unless you name one: add `--version <version>` |
+| `mdrs-language-server` from `@mdrs/cli` says its binary is not installed | Reinstall `@mdrs/cli` without `--omit=optional`, or install the server with Cargo |
+| The editor shows no diagnostics | Check that the file ends in `.mdrs` and that the editor starts the server with `--stdio` |
 
-- **YAML errors:** an invalid frontmatter block is still reported, but the message and its position come from a different YAML parser.
-- **Transports:** `--node-ipc` and `--socket` are gone; use `--stdio`.
+More problems and fixes are in [Troubleshooting](05-reference/07-troubleshooting.md).
+
+## See also
+
+- [Command line: mdrs-language-server](05-reference/05-command-line.md#mdrs-language-server)
+- [Rust API: Features](05-reference/02-rust-api.md#features)
+
+---
+
+[← AI assistants](02-guides/07-ai-assistants.md) · [Documentation index](README.md) · [Syntax reference →](04-syntax/README.md)

@@ -77,3 +77,7 @@ Pass a `Fetcher` to enable [`get()`](../02-extensions/14-live-data.md). From Jav
 | Frontmatter nesting | 16 levels | Deeper YAML is a parse error |
 
 Source: `src/lib.rs`, `src/markdown.rs`, `src/frontmatter.rs`, `src/placeholders.rs`.
+
+---
+
+[← Compatibility](01-compatibility.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Styling and theming →](03-styling.md)

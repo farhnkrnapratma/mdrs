@@ -89,3 +89,7 @@ Other URLs fall back to a plain external link that opens in a new tab. A URL tha
 Extra query parameters such as `?si=…` or `&t=30s` are not carried into the embed.
 
 Source: `src/inline.rs` (`is_video`, `is_post_image`, `image_html`), `src/containers.rs` (embeds), `src/sanitize.rs` (iframe allowlist).
+
+---
+
+[← Task states](08-task-states.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Math →](10-math.md)

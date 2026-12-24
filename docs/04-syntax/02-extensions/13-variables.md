@@ -170,3 +170,7 @@ Common messages:
 To read values from a JSON API, such as a site's own public API, see [Live data: `get()`](14-live-data.md).
 
 Source: `src/define/lexer.rs`, `src/define/parser.rs`, `src/define/evaluate.rs`, `src/define/block.rs` (`extract_define_block`, `has_define_entries`), `src/define/interpolation.rs`, `src/lib.rs` (`validate_define_for_save`).
+
+---
+
+[← References](12-references.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Live data: `get()` →](14-live-data.md)

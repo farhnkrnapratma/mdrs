@@ -65,3 +65,12 @@ The `language` API returns LSP-shaped values; [Language server](../03-language-s
 ## Minimum Rust version
 
 The crate uses the 2024 edition, so it needs Rust 1.85 or newer. It declares no `rust-version`, so a dependency may need a newer compiler.
+
+## See also
+
+- [JavaScript API](01-javascript-api.md)
+- [Using MDRS from Rust](../02-guides/06-rust.md)
+
+---
+
+[← JavaScript API](01-javascript-api.md) · [Documentation index](../README.md) · [Render options →](03-render-options.md)

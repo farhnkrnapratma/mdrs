@@ -12,6 +12,11 @@ MDRS has ${stars} stars.
 
 The renderer never makes a network request itself. Your code answers each `get()` call, so you decide what may be fetched and how. The syntax side is described in [Live data](../04-syntax/02-extensions/14-live-data.md); this guide covers the host side.
 
+## Prerequisites
+
+- `@mdrs/core` or the `mdrs` crate [installed](../01-getting-started/01-installation.md).
+- For a server-side fetcher: a server runtime with `fetch` (Node.js 20 or newer, Bun or a Worker).
+
 ## Three ways to answer `get()`
 
 | You have | Use | Runs |
@@ -167,3 +172,29 @@ Each error has a `message`, and a `key` when it belongs to a `:::define` entry. 
 ## Pages that go stale
 
 A stored render of a document that reads live data is a snapshot. `usesLiveData(source)` tells you whether a document calls `get()`, so you can render it again on a schedule or on each request ([Storing rendered HTML](04-storing-rendered-html.md)).
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| A value shows as `[define error]` | Hover it: the `title` attribute names the problem. `validateDefineForSave` and the language server report the cause, including your fetcher's error message |
+| Every `get()` fails | `renderMarkdown` and `prepareMarkdownPage` have no fetcher. Use the `WithFetcher` or `WithResponses` form, and check the URL with `checkGetUrl(url)` |
+| `${name}` shows up literally | Interpolation only works in a document with a `:::define` block. Add the block as the first thing after the frontmatter |
+| More than 10 different URLs fail | A document may call `get()` for at most 10 different URLs ([Limits](../05-reference/06-limits.md)) |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [Storing rendered HTML](04-storing-rendered-html.md): refresh stored renders that read live data.
+- [Security](../06-explanation/01-security.md): what stays your job with untrusted documents.
+
+## See also
+
+- [Live data syntax](../04-syntax/02-extensions/14-live-data.md)
+- [JavaScript API: Live data](../05-reference/01-javascript-api.md#live-data)
+- [Security](../06-explanation/01-security.md)
+
+---
+
+[← Rendering pages](01-rendering-pages.md) · [Documentation index](../README.md) · [Browsers and WebAssembly →](03-browsers-and-webassembly.md)

@@ -67,3 +67,7 @@ Tables need a header row and a delimiter row. Colons in the delimiter row set th
 - Every table is wrapped in a horizontally scrollable `div.mdrs-table`, so wide tables don't break the layout on phones.
 
 Source: `src/blocks.rs` (tables), `src/containers.rs` (directives inside quotes).
+
+---
+
+[← Lists](04-lists.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Code →](06-code.md)

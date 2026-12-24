@@ -159,3 +159,7 @@ print("four")
 ````
 
 Source: `src/markdown.rs`, `src/define/`.
+
+---
+
+[← Language server](../03-language-server.md) · [Documentation index](../README.md) · [Paragraphs and headings →](01-markdown/01-paragraphs-and-headings.md)

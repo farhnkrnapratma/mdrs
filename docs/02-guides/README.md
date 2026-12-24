@@ -11,3 +11,9 @@ Task-oriented pages for building with MDRS. Each one assumes you have [installed
 | [Frontmatter and imports](05-frontmatter-and-imports.md) | Reading YAML frontmatter, importing posts, plain text for excerpts and search |
 | [Using MDRS from Rust](06-rust.md) | Options, errors, a `Fetcher` |
 | [AI assistants](07-ai-assistants.md) | The MCP server and the agent skill |
+
+Each guide lists its prerequisites first and ends with troubleshooting and next steps.
+
+---
+
+[← Quick start](../01-getting-started/02-quick-start.md) · [Documentation index](../README.md) · [Rendering pages →](01-rendering-pages.md)

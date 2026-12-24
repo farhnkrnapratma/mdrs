@@ -99,3 +99,7 @@ Code spans and fenced code blocks are protected: a `:::note` line inside a code 
 `:::math`, `:::references`, `:::define`, `:::if` and `:::literal` are handled in earlier passes than the other directives (see [Rendering pipeline](../03-reference/02-rendering-pipeline.md)), so they follow slightly stricter rules, which are listed on their pages.
 
 Source: `src/containers.rs` (`parse_attrs`, `MAX_CONTAINER_DEPTH`).
+
+---
+
+[← Frontmatter](01-frontmatter.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Callouts →](03-callouts.md)

@@ -6,6 +6,10 @@ The crate `mdrs` is the renderer itself; the npm package wraps it. The full API 
 cargo add mdrs
 ```
 
+## Prerequisites
+
+- Rust 1.85 or newer and a Cargo project with `mdrs` added ([Installation](../01-getting-started/01-installation.md#rust)).
+
 ## Render
 
 ```rust
@@ -74,3 +78,27 @@ The renderer checks each URL before calling the fetcher and asks for each URL on
 | (none) | The renderer, the sanitizer and every function on this page |
 | `language` | `mdrs::language`: the analysis behind the language server (diagnostics, completion, hover, symbols, folding, navigation) |
 | `napi`, `wasm`, `wasm-sanitize`, `wasm-language` | The bindings used to build the npm package; not for direct use |
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `cargo add mdrs` picks an unexpected version | Pin an exact version while MDRS is a pre-release |
+| The compiler rejects the 2024 edition | Update Rust to 1.85 or newer |
+| `mdrs::language` is missing | Enable the `language` feature |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [AI assistants](07-ai-assistants.md): let an assistant check and render documents.
+- [Rust API](../05-reference/02-rust-api.md): every function and type.
+
+## See also
+
+- [Rust API](../05-reference/02-rust-api.md)
+- [docs.rs/mdrs](https://docs.rs/mdrs)
+
+---
+
+[← Frontmatter and imports](05-frontmatter-and-imports.md) · [Documentation index](../README.md) · [AI assistants →](07-ai-assistants.md)

@@ -43,3 +43,7 @@ Markdown task lists know two states, `[ ]` and `[x]`. MDRS adds five more, each 
 - In plain Markdown, `[*]`, `[/]`, `[-]`, `[!]` and `[?]` are ordinary text. This is the one deliberate reinterpretation of plain Markdown in MDRS: the pattern has no meaning in plain Markdown, so the risk of changing an existing document is small ([Compatibility](../03-reference/01-compatibility.md)).
 
 Source: `src/blocks.rs` (`TASKS`, `task_status`).
+
+---
+
+[← Code blocks](07-code-blocks.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Media and embeds →](09-media-and-embeds.md)

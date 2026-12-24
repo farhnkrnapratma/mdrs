@@ -1,5 +1,7 @@
 # JavaScript API
 
+This page lists every export of `@mdrs/core` and its entry points, with signatures and types. For how to use them, see the [guides](../02-guides/README.md).
+
 ## Entry points
 
 | Import | Runs on | Notes |
@@ -92,7 +94,7 @@ sanitizeHtml(html: string): string
 sanitizeUrl(href: string): string | null
 ```
 
-`sanitizeHtml` reduces HTML to the MDRS allowlist ([Security](../06-topics/01-security.md)). `sanitizeUrl` returns the URL when its scheme is `http`, `https`, `mailto` or `tel`, or it is relative, and `null` otherwise.
+`sanitizeHtml` reduces HTML to the MDRS allowlist ([Security](../06-explanation/01-security.md)). `sanitizeUrl` returns the URL when its scheme is `http`, `https`, `mailto` or `tel`, or it is relative, and `null` otherwise.
 
 ```ts
 injectHeadingIds(html: string): string
@@ -179,3 +181,13 @@ interface ImportedPost {
 ```
 
 `load(source?: WasmSource): Promise<void>` on the WebAssembly entry points takes a `WebAssembly.Module`, bytes, a `Response` or a promise of one, a `URL` or a string ([Browsers and WebAssembly](../02-guides/03-browsers-and-webassembly.md#loading-on-demand)).
+
+## See also
+
+- [Rust API](02-rust-api.md)
+- [Render options](03-render-options.md)
+- [Rendering pages](../02-guides/01-rendering-pages.md)
+
+---
+
+[← Reference](README.md) · [Documentation index](../README.md) · [Rust API →](02-rust-api.md)

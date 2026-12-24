@@ -53,3 +53,7 @@ Without `summary`, the block renders the error `:::details requires summary="...
 A hand-written `<details><summary>…</summary>…</details>` gets the same styling; see [Raw HTML](../01-markdown/08-raw-html.md#raw-details-elements).
 
 Source: `src/containers.rs`, `src/details.rs` (`parse_details_blocks`).
+
+---
+
+[← Callouts](03-callouts.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Tabs and snippets →](05-tabs-and-snippets.md)

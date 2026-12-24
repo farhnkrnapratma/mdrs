@@ -4,7 +4,7 @@ What the HTML returned by `renderMarkdown` and `prepareMarkdownPage` contains.
 
 ## Sanitized
 
-The output has passed through the allowlist sanitizer: raw HTML is reduced to a safe set of elements and attributes, event handlers and `<script>` are removed, and URLs with schemes other than `http`, `https`, `mailto` and `tel` are dropped. Running `sanitizeHtml` over the output again leaves it unchanged. [Security](../06-topics/01-security.md) lists the rules.
+The output has passed through the allowlist sanitizer: raw HTML is reduced to a safe set of elements and attributes, event handlers and `<script>` are removed, and URLs with schemes other than `http`, `https`, `mailto` and `tel` are dropped. Running `sanitizeHtml` over the output again leaves it unchanged. [Security](../06-explanation/01-security.md) lists the rules.
 
 ## Classes, ids and data attributes
 
@@ -63,3 +63,12 @@ Style `.mdrs-define-error` so authors notice it, or check documents before savin
 ## Stability
 
 The output can change between versions. `RENDER_VERSION` changes whenever it does ([Storing rendered HTML](../02-guides/04-storing-rendered-html.md)).
+
+## See also
+
+- [Styling](../04-syntax/03-reference/03-styling.md)
+- [Security](../06-explanation/01-security.md)
+
+---
+
+[← Render options](03-render-options.md) · [Documentation index](../README.md) · [Command line →](05-command-line.md)

@@ -99,3 +99,7 @@ Keyboard shortcuts on a focused block: <kbd>C</kbd> copy, <kbd>O</kbd> options, 
 Code blocks inside `:::snippets` share one set of controls in the tab header; see [Tabs and snippets](05-tabs-and-snippets.md).
 
 Source: `src/blocks.rs` (`code_block`, `highlighted_lines`).
+
+---
+
+[← Steps](06-steps.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Task states →](08-task-states.md)

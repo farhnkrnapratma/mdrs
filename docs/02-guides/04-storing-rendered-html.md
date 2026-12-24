@@ -2,6 +2,11 @@
 
 Rendering is fast, but a site that serves the same document many times can render it once, when it is saved, and serve the stored HTML. Three things decide when a stored render must be refreshed: the renderer version, live data, and your own options.
 
+## Prerequisites
+
+- `@mdrs/core` or the `mdrs` crate [installed](../01-getting-started/01-installation.md).
+- A place to store HTML next to each document, such as a database column.
+
 ## Render when saving
 
 ```ts
@@ -51,3 +56,27 @@ A document that calls `get()` shows the data as it was when it was rendered. `us
 ## Sanitizing
 
 `renderMarkdown` and `prepareMarkdownPage` return sanitized HTML, which is safe to store and serve as it is. If you post-process the HTML, do it on the output of `renderMarkdownUnsafe` and pass the result through `sanitizeHtml` before storing it, so nothing your step adds escapes the allowlist. Running `sanitizeHtml` over already sanitized output leaves it unchanged.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Stored pages look different after an upgrade | Compare the stored `RENDER_VERSION` with the current one and render again when they differ |
+| Live values in stored pages are old | A stored render is a snapshot. Use `usesLiveData(source)` to find documents to render again on a schedule |
+| Post-processed HTML lost its sanitizing | Post-process the output of `renderMarkdownUnsafe`, then pass the result through `sanitizeHtml` before storing it |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [Frontmatter and imports](05-frontmatter-and-imports.md): read metadata and plain text for excerpts.
+- [Output](../05-reference/04-output.md): what the stored HTML contains.
+
+## See also
+
+- [Output: Stability](../05-reference/04-output.md#stability)
+- [Render options](../05-reference/03-render-options.md)
+
+---
+
+[← Browsers and WebAssembly](03-browsers-and-webassembly.md) · [Documentation index](../README.md) · [Frontmatter and imports →](05-frontmatter-and-imports.md)

@@ -108,3 +108,7 @@ Directives such as `:::note` and `:::math` also work inside list items, as long 
 ```
 
 Source: `src/blocks.rs` (lists and task markers), `src/containers.rs`.
+
+---
+
+[← Links and images](03-links-and-images.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Blockquotes and tables →](05-blockquotes-and-tables.md)

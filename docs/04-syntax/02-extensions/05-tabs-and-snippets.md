@@ -121,3 +121,7 @@ This tab has no label.
 ```
 
 Source: `src/containers.rs` (tabs and snippets).
+
+---
+
+[← Details](04-details.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Steps →](06-steps.md)

@@ -1,5 +1,7 @@
 # Compatibility
 
+This page explains how MDRS relates to other Markdown, where the renderer runs, and what the pre-release version means for you.
+
 ## With other Markdown
 
 MDRS is a drop-in superset of Markdown. A document written for a CommonMark renderer means the same thing in MDRS: block and inline parsing is done by [pulldown-cmark](https://crates.io/crates/pulldown-cmark) with GitHub's tables, task lists, strikethrough and footnotes. MDRS syntax only takes effect where plain Markdown has no meaning, such as a closed `:::note` block, or where a document opts in, as `${…}` does with a `:::define` block.
@@ -28,3 +30,12 @@ MDRS is a pre-release (`0.1.0-alpha.N`). Until 1.0:
 - pin exact versions, and note that `cargo install` needs an explicit `--version` for a pre-release.
 
 The crate, `@mdrs/core`, `@mdrs/cli` and the language server crate are released together with the same version number.
+
+## See also
+
+- [Compatibility in the syntax reference](../04-syntax/03-reference/01-compatibility.md)
+- [Installation](../01-getting-started/01-installation.md)
+
+---
+
+[← Security](01-security.md) · [Documentation index](../README.md)

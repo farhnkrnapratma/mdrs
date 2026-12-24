@@ -29,3 +29,12 @@ bunx @mdrs/mcp     # or: npx -y @mdrs/mcp
 ```
 
 [AI assistants](../02-guides/07-ai-assistants.md) lists its tools and the hosted endpoint.
+
+## See also
+
+- [Language server](../03-language-server.md)
+- [AI assistants](../02-guides/07-ai-assistants.md)
+
+---
+
+[← Output](04-output.md) · [Documentation index](../README.md) · [Limits →](06-limits.md)

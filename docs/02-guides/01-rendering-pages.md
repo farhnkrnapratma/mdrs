@@ -2,6 +2,11 @@
 
 `renderMarkdown` is enough for a comment or a preview. A page on a site usually needs three more things: ids on its headings, a table of contents, and links that open in the right place. `prepareMarkdownPage` does all three.
 
+## Prerequisites
+
+- `@mdrs/core` [installed](../01-getting-started/01-installation.md) in a Node.js or Bun project, or the WebAssembly build in a bundler.
+- A page or template to put the HTML in.
+
 ## Render a page
 
 ```ts
@@ -79,3 +84,29 @@ Tabs, copy buttons, charts and the heading anchors need a little JavaScript in t
 | `injectHeadingIds(html)` | Adds the `mdrs-` ids to headings |
 | `prefixHashLinks(html)` | Rewrites `#section` links to `#mdrs-section` |
 | `extractHeadings(html)` | Returns the headings list |
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Links to headings do not scroll | Heading ids carry the `mdrs-` prefix. `prepareMarkdownPage` rewrites links inside the document; links from elsewhere need the prefix, or the hash enhancer from `@mdrs/dom` |
+| The output has no styling | Wrap the HTML in `<div class="mdrs">` and load `mdrs.css` from `@mdrs/dom`, or your own stylesheet |
+| Tabs and copy buttons do nothing | Run the enhancers from `@mdrs/dom` in the browser after inserting the HTML |
+| My own classes or ids disappeared from raw HTML | The sanitizer keeps only `mdrs-*` and a few third-party classes, and ids that start with `mdrs-`. Style the generated classes instead |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [Live data](02-live-data.md): read values from JSON APIs in a document.
+- [Storing rendered HTML](04-storing-rendered-html.md): render once and serve many times.
+
+## See also
+
+- [Output](../05-reference/04-output.md)
+- [Render options](../05-reference/03-render-options.md)
+- [Styling](../04-syntax/03-reference/03-styling.md)
+
+---
+
+[← Guides](README.md) · [Documentation index](../README.md) · [Live data →](02-live-data.md)

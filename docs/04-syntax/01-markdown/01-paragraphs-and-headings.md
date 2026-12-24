@@ -106,3 +106,7 @@ Below
 Leave a blank line before `---`, otherwise the line above becomes a setext heading.
 
 Source: `src/headings.rs` (`inject_heading_ids`, `prefix_hash_links`, `extract_headings`), `src/lib.rs` (`prepare_markdown_page`).
+
+---
+
+[← Syntax reference](../README.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Emphasis and inline text →](02-emphasis-and-inline.md)
