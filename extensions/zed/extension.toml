@@ -1,0 +1,18 @@
+id = "mdrs"
+name = "MDRS"
+description = "MDRS (Markdown Rich Syntax) support: diagnostics, completion, hover, outline and go to definition from mdrs-language-server."
+version = "0.1.10"
+schema_version = 1
+authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
+repository = "https://github.com/farhnkrnapratma/mdrs"
+
+[language_servers.mdrs-language-server]
+name = "MDRS Language Server"
+languages = ["MDRS"]
+
+# MDRS is a Markdown superset: the block grammar parses it, and inline content is injected as
+# Zed's built-in markdown-inline language.
+[grammars.markdown]
+repository = "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
+rev = "41ff24a6c775492c543b09228aeb98d1cd2b3a0f"
+path = "tree-sitter-markdown"

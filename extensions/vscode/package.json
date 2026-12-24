@@ -1,0 +1,111 @@
+{
+  "name": "mdrs",
+  "displayName": "MDRS",
+  "description": "MDRS (Markdown Rich Syntax) language support: diagnostics, completion, hover, outline, folding and go to definition from mdrs-language-server.",
+  "version": "0.1.10",
+  "mdrsServerVersion": "0.1.0-alpha.10",
+  "publisher": "farhnkrnapratma",
+  "license": "MIT OR Apache-2.0",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/farhnkrnapratma/mdrs.git",
+    "directory": "extensions/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/farhnkrnapratma/mdrs/issues"
+  },
+  "homepage": "https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "mdrs",
+    "markdown",
+    "lsp"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "mdrs",
+        "aliases": [
+          "MDRS",
+          "mdrs"
+        ],
+        "extensions": [
+          ".mdrs"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "mdrs",
+        "scopeName": "source.mdrs",
+        "path": "./syntaxes/mdrs.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.frontmatter": "yaml"
+        }
+      },
+      {
+        "scopeName": "mdrs.interpolation.injection",
+        "path": "./syntaxes/mdrs-interpolation.tmLanguage.json",
+        "injectTo": [
+          "source.mdrs"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "mdrs.restartServer",
+        "title": "Restart Language Server",
+        "category": "MDRS"
+      }
+    ],
+    "configuration": {
+      "title": "MDRS",
+      "properties": {
+        "mdrs.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to an `mdrs-language-server` binary. Empty: use the bundled binary, then one on `PATH`, then download the matching release from GitHub (checked against `SHA256SUMS`)."
+        },
+        "mdrs.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the messages between VS Code and the language server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test src",
+    "package": "bun build.ts && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "ovsx": "1.5.0",
+    "typescript": "5.9.3"
+  }
+}

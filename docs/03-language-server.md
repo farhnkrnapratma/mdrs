@@ -76,17 +76,22 @@ language-servers = ["mdrs"]
 grammar = "markdown"
 ```
 
-### VS Code
+### VS Code and VSCodium
 
-Use any generic LSP client extension, or a small extension that starts the server with `vscode-languageclient`:
+Install **MDRS** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=farhnkrnapratma.mdrs) or [Open VSX](https://open-vsx.org/extension/farhnkrnapratma/mdrs), or a `.vsix` from the [GitHub release](https://github.com/farhnkrnapratma/mdrs/releases). Builds for Linux, macOS and Windows on x64 and arm64 include the server. Elsewhere the extension uses `mdrs-language-server` from `PATH` or the `mdrs.server.path` setting. See [`extensions/vscode`](../extensions/vscode/README.md).
 
-```ts
-new LanguageClient(
-    'mdrs',
-    'MDRS',
-    { command: 'mdrs-language-server', args: ['--stdio'] },
-    { documentSelector: [{ language: 'mdrs' }] }
-).start();
+### Zed
+
+Install **MDRS** from the Zed extensions panel. The extension uses `mdrs-language-server` from `PATH`, or downloads the release binary and checks it against `SHA256SUMS`. To start a binary of your own:
+
+```json
+{
+  "lsp": {
+    "mdrs-language-server": {
+      "binary": { "path": "/path/to/mdrs-language-server", "arguments": ["--stdio"] }
+    }
+  }
+}
 ```
 
 ## Library
