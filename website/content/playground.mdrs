@@ -1,0 +1,10 @@
+# Hello, MDRS
+
+A **rich** document with a callout:
+
+:::callout title="Try it"
+Edit this text and the preview updates.
+:::
+
+- [x] Plain Markdown works as usual
+- [ ] Try a `:::tabs` block

@@ -57,6 +57,8 @@ const html = renderMarkdown("# Hello\n\nA **rich** document.");
 
 ## Documentation
 
+The documentation and a browser playground are online at [mdrs.fkp.my.id](https://mdrs.fkp.my.id); the site's source is in [`website/`](website).
+
 - [Getting started](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-getting-started/README.md): installation and a first render
 - [Guides](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-guides/README.md): pages, live data, browsers and WebAssembly, storing HTML, Rust, AI assistants
 - [Reference](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/05-reference/README.md): the JavaScript and Rust APIs, options, output and command line

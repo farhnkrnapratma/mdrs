@@ -61,6 +61,7 @@ examples/           showcase_render: renders a .mdrs file to HTML
 benches/            rendering baseline
 scripts/            binding checks and the fixture generator
 index.js            JavaScript entry over the generated native loader
+website/            mdrs.fkp.my.id, its own Bun project (see website/README.md)
 ```
 
 ## Submitting changes

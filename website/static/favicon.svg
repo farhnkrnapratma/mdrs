@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <title>Mdrs</title>
+    <rect width="32" height="32" rx="6" fill="#1f2937" />
+    <path d="M7 23V9h3.5l5.5 8 5.5-8H25v14h-3.5v-8.5L16 19.5 10.5 14.5V23z" fill="#f9fafb" />
+</svg>
