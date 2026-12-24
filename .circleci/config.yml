@@ -73,6 +73,19 @@ commands:
             az login --service-principal --allow-no-subscriptions --output none \
               --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
               --federated-token "$(circleci run oidc get --v1 --aud api://AzureADTokenExchange)"
+  # Ends the job early unless the kernel, the proofs or the extraction script changed, so the
+  # proof jobs cost nothing on other pushes. Compares with the merge-base with develop, or with the
+  # previous commit on develop itself.
+  skip-unless-proofs-changed:
+    steps:
+      - run:
+          name: Skip unless the kernel or the proofs changed
+          command: |
+            base=$(git merge-base HEAD origin/develop)
+            if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD~1; fi
+            if git diff --quiet "$base" HEAD -- src/kernel proofs scripts/extract-proofs.ts; then
+              circleci-agent step halt
+            fi
   restore-cargo:
     parameters:
       scope:
@@ -195,11 +208,13 @@ jobs:
               bunx --bun --no-install commitlint --from "$(git merge-base origin/main HEAD)" --to HEAD
             fi
 
-  # The Lean proofs about src/kernel (proofs/README.md). Mathlib comes prebuilt from its cache.
+  # The Lean proofs about src/kernel (proofs/README.md). Mathlib comes prebuilt from its cache, and
+  # the toolchain and the compressed Mathlib files are kept in the CircleCI cache.
   proofs:
     executor: rust
     steps:
       - checkout
+      - skip-unless-proofs-changed
       - restore_cache:
           keys:
             - lean-v1-{{ checksum "proofs/lean-toolchain" }}-{{ checksum "proofs/lake-manifest.json" }}
@@ -231,7 +246,7 @@ jobs:
             - ~/.cache/mathlib
 
   # Regenerates the Lean translation of src/kernel with the pinned Charon and Aeneas and fails if it
-  # differs from the committed files. Skipped unless the kernel or the translation changed. The
+  # differs from the committed files. Skipped unless the kernel or the proofs changed. The
   # tools have no binary cache, so the first run builds them (about 40 minutes) into a local Nix
   # binary cache that later runs restore.
   proofs-extract:
@@ -242,14 +257,7 @@ jobs:
       AENEAS: github:aeneasverif/aeneas/e70d34ee2348bcac07f69e6ae5b0c874781d2965
     steps:
       - checkout
-      - run:
-          name: Skip unless the kernel or its translation changed
-          command: |
-            base=$(git merge-base HEAD origin/develop)
-            if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD~1; fi
-            if git diff --quiet "$base" HEAD -- src/kernel proofs/Mdrs/Types.lean proofs/Mdrs/Funs.lean scripts/extract-proofs.ts; then
-              circleci-agent step halt
-            fi
+      - skip-unless-proofs-changed
       - run:
           name: Install Nix
           command: |

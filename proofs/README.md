@@ -86,6 +86,11 @@ an early `return`, `break` or `continue`, and no closures, iterators, trait gene
 
 ## CI
 
-- `proofs` runs on every push: it downloads Mathlib, builds the proofs and compares the axioms.
-- `proofs-extract` runs only when `src/kernel` or the generated files change. It regenerates the
-  translation with the pinned tools and fails if it differs from the committed files.
+Both jobs end early unless `src/kernel`, `proofs/` or `scripts/extract-proofs.ts` changed, so other
+pushes do not pay for them.
+
+- `proofs` downloads the prebuilt Mathlib, builds the proofs and compares the axioms. The Lean
+  toolchain and the compressed Mathlib files are kept in the CircleCI cache.
+- `proofs-extract` regenerates the translation with the pinned tools and fails if it differs from
+  the committed files. The first run builds Charon and Aeneas (about 40 minutes); later runs restore
+  them from the CircleCI cache.
