@@ -57,7 +57,7 @@ An object, array or `null` at the path is an error: select a scalar inside it in
 - Within one render, each URL is fetched once and its response is reused, however often it is called and with whatever path.
 - A document can call `get()` with at most 10 different URLs.
 - The URL must be `https`. `localhost`, `*.localhost`, private, loopback, link-local and shared IPv4 ranges, and IPv6 address literals are rejected before the fetcher is called (`check_get_url`).
-- The fetcher belongs to the host, which decides the rest: status and content type, size and time limits, credentials and redirects. A fetcher that runs on a server should send no credentials, refuse redirects, and resolve the name itself so a public name that points at a private address is refused too ([Usage](../../01-usage.md)).
+- The fetcher belongs to the host, which decides the rest: status and content type, size and time limits, credentials and redirects. A fetcher that runs on a server should send no credentials, refuse redirects, and resolve the name itself so a public name that points at a private address is refused too ([Live data guide](../../02-guides/02-live-data.md#a-safe-fetcher-on-a-server)).
 - The value is as fresh as the render. A host that stores rendered HTML decides how often to render a live-data document again; `uses_live_data` tells it which documents need that.
 
 ## Errors

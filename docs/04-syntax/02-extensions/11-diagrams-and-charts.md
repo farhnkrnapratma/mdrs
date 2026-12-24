@@ -28,7 +28,7 @@ graph TD
 - Any [Mermaid](https://mermaid.js.org) diagram type works: flowcharts, sequence, git graphs, class, state, Gantt, and so on.
 - The output above is the placeholder (`diagrams: placeholder`). By default the renderer replaces it with `<div class="mdrs-mermaid mdrs-mermaid--static">` holding the SVG, and keeps the source in the hidden `mdrs-mermaid-source` element. A diagram pelers can't draw stays a placeholder.
 - The SVG goes through the same sanitizer as the rest of the document, so diagram labels can't run scripts or embed HTML.
-- Colours come from pelers' `--pelers-*` CSS variables, so a page theme can restyle them ([Output](../../02-output.md)).
+- Colours come from pelers' `--pelers-*` CSS variables, so a page theme can restyle them ([Output](../../05-reference/04-output.md#diagrams)).
 
 ## Charts
 

@@ -1,10 +1,12 @@
 # Documentation
 
-Documentation for the MDRS renderer. The overview is the root [README.md](../README.md), and the [MDRS syntax guide](04-syntax/README.md) describes every construct.
+MDRS (Markdown Rich Syntax) is Markdown with directives, math, diagrams, charts, references and document variables on top. This repository holds its reference renderer: the Rust crate `mdrs`, the npm package `@mdrs/core` (a native addon for Node.js and Bun, and WebAssembly for browsers), and the language server.
 
-| Page | Covers |
+| Section | Read it to |
 | --- | --- |
-| [01-usage.md](01-usage.md) | Platforms, Node.js and Bun, browsers and WebAssembly, Rust |
-| [02-output.md](02-output.md) | Sanitized HTML, math, diagrams and charts, icons |
-| [03-language-server.md](03-language-server.md) | The language server: install, features, editor setup, and the analysis and highlight.js grammar as libraries |
-| [04-syntax/](04-syntax/README.md) | The MDRS syntax guide: Markdown, the extensions, and reference pages on compatibility, the rendering pipeline and styling |
+| [Getting started](01-getting-started/README.md) | Install the renderer and render a first document in Node.js, Bun, a browser or Rust |
+| [Guides](02-guides/README.md) | Build pages with a table of contents, read live data safely, load the renderer in a browser, store rendered HTML, import documents, and use MDRS from Rust or an AI assistant |
+| [Language server](03-language-server.md) | Get diagnostics, completion and hover for `.mdrs` files in your editor |
+| [Syntax reference](04-syntax/README.md) | Look up every construct of the MDRS language, with rendered examples |
+| [Reference](05-reference/README.md) | Look up every JavaScript and Rust function, the render options, the HTML output and the command-line programs |
+| [Topics](06-topics/README.md) | Understand the security model, the limits, compatibility with other Markdown renderers, and fixes for common problems |

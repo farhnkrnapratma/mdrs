@@ -66,7 +66,7 @@ Old <kbd>Ctrl</kbd>
 - `style` (on `span` only) is kept only when every declaration is one of `position: relative`, `height`, `width`, `min-width`, `max-width`, `top`, `bottom`, `left`, `right`, `margin*`, `padding*`, `vertical-align`, `border-*-width` or `color`. This exists for KaTeX output.
 - `iframe` is only kept for `https://www.youtube.com/embed/<id>` and `https://codepen.io/<user>/embed/<pen>`; any other iframe is removed with its content. Use `:::embed` rather than writing iframes by hand ([Media and embeds](../02-extensions/09-media-and-embeds.md)).
 
-## Raw `<details>`
+## Raw details elements
 
 A hand-written `<details>`/`<summary>` gets the same styling and behaviour as the `:::details` directive. The directive is easier to read, though:
 

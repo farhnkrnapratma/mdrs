@@ -6,7 +6,7 @@
 | --- | --- |
 | Language | MDRS, short for Markdown Rich Syntax ("md + rs", in the way MDX is "md + jsx") |
 | File extension | `.mdrs` |
-| Reference implementation | The Rust renderer in this repository: the crate [`mdrs`](https://crates.io/crates/mdrs), and the npm package [`@mdrs/core`](https://www.npmjs.com/package/@mdrs/core), which runs it as a native addon in Node.js and Bun and as WebAssembly in browsers ([Usage](../01-usage.md)). `src/markdown.rs` runs the pipeline, one module per syntax sits next to it, and `src/define/` holds the variable language |
+| Reference implementation | The Rust renderer in this repository: the crate [`mdrs`](https://crates.io/crates/mdrs), and the npm package [`@mdrs/core`](https://www.npmjs.com/package/@mdrs/core), which runs it as a native addon in Node.js and Bun and as WebAssembly in browsers ([Installation](../01-getting-started/01-installation.md)). `src/markdown.rs` runs the pipeline, one module per syntax sits next to it, and `src/define/` holds the variable language |
 | Browser side | `@mdrs/dom`, from [docs-kit](https://github.com/farhnkrnapratma/docs-kit): enhancers for copy buttons, tabs and charts |
 
 ## Design goal: a drop-in superset
