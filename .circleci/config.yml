@@ -248,7 +248,7 @@ jobs:
           name: Install ssh for checkout
           command: |
             command -v git
-            nix-env -i "$(nix build --no-link --print-out-paths nixpkgs#openssh)"
+            nix-env -i "$(nix build --no-link --print-out-paths 'nixpkgs#openssh^out')"
       - checkout
       - run:
           name: Skip unless the kernel or its translation changed
