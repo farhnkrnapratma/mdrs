@@ -7,6 +7,7 @@ use rustc_hash::FxHashSet;
 use crate::HeadingItem;
 use crate::define::is_js_space;
 use crate::plain_text::decode_html_entities;
+use crate::sanitize::decode_entities;
 
 fn re(cell: &'static OnceLock<Regex>, source: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(source).expect("heading pattern"))
@@ -59,15 +60,10 @@ pub(crate) fn replace_katex_with_source(html: &str) -> String {
 fn slug(content: &str) -> String {
     let source = replace_katex_with_source(content);
     let text = re!(r"<[^>]*>").replace_all(&source, "");
-    let kept: String = text
-        .to_lowercase()
-        .chars()
-        .filter(|&ch| {
-            ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || is_js_space(ch)
-        })
-        .collect();
-    let dashed = re!(r"[\s\x{FEFF}]+").replace_all(kept.trim_matches(is_js_space), "-");
-    re!(r"-+").replace_all(&dashed, "-").into_owned()
+    let lower = decode_entities(&text).to_lowercase();
+    re!(r"[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc} -]")
+        .replace_all(&lower, "")
+        .replace(' ', "-")
 }
 
 struct Heading<'a> {
@@ -247,6 +243,24 @@ mod tests {
             "<h2 id=\"mdrs-a-b\">A b</h2><h2 id=\"mdrs-a-b-1\">A b</h2><h3 data-id=\"x\">K</h3><h2 id=\"mdrs-heading-0\">!</h2><h2>a\nb</h2><h1 id=\"mdrs-a-b-1\">i</h1>"
         );
         assert_eq!(inject_heading_ids("<h2>open"), "<h2>open");
+    }
+
+    #[test]
+    fn slugs_like_github() {
+        for (content, expected) in [
+            ("Raw <code>&lt;details&gt;</code>", "raw-details"),
+            ("<code>filename=&quot;…&quot;</code>", "filename"),
+            ("Don&#39;t", "dont"),
+            ("Expressions <code>${…}</code>", "expressions-"),
+            ("Café Über", "café-über"),
+            ("日本語 見出し", "日本語-見出し"),
+            ("Ⅻ x² snake_case", "ⅻ-x-snake_case"),
+            ("A - B", "a---b"),
+            ("😄 Smile", "-smile"),
+            ("a\u{a0}b\tc", "abc"),
+        ] {
+            assert_eq!(slug(content), expected, "{content}");
+        }
     }
 
     #[test]

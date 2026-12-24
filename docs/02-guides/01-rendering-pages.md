@@ -33,7 +33,7 @@ const { html, headings } = prepareMarkdownPage(source, {
 
 ## Heading ids
 
-Every heading gets an id made from its text with the `mdrs-` prefix: `## Install` becomes `<h2 id="mdrs-install">`. A heading with no usable text falls back to `mdrs-heading-<n>`, and repeated text gets a numeric suffix.
+Every heading gets an id made from its text with the `mdrs-` prefix: `## Install` becomes `<h2 id="mdrs-install">`. The text is slugged the way GitHub does it, so `## Raw <details>` becomes `mdrs-raw-details` and `## Café` becomes `mdrs-café`; a link that works in a README on GitHub works here with the prefix ([Heading IDs](../04-syntax/01-markdown/01-paragraphs-and-headings.md#heading-ids)). A heading with no usable text falls back to `mdrs-heading-<n>`, and repeated text gets a numeric suffix.
 
 Links within the document are rewritten to match, so `[usage](#usage)` points to `#mdrs-usage`. The prefix keeps the ids from clashing with the rest of your page. To make `example.com/guide#usage` (without the prefix) scroll to the heading too, add the hash enhancer from `@mdrs/dom`, or map the hash yourself ([Styling](../04-syntax/03-reference/03-styling.md#heading-ids-and-links)).
 
