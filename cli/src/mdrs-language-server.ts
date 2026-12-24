@@ -15,7 +15,7 @@ try {
 } catch {
   console.error(
     `mdrs-language-server: ${name} is not installed. It is the binary for ${target}; ` +
-      "reinstall @mdrs/cli without --omit=optional, or run cargo install mdrs-language-server.",
+      "reinstall @mdrs/cli without --omit=optional, or run cargo install mdrs-language-server --version <version>.",
   );
   process.exit(1);
 }

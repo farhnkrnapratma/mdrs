@@ -6,11 +6,11 @@
 
 ```sh
 npm install --global @mdrs/cli          # or: bun add --global @mdrs/cli
-cargo install mdrs-language-server
+cargo install mdrs-language-server --version <version>
 nix profile install github:farhnkrnapratma/mdrs#mdrs-language-server
 ```
 
-`@mdrs/cli` installs a prebuilt binary for Linux, macOS and Windows on x64 and arm64. Each GitHub release also attaches those binaries with a `SHA256SUMS` file. On other systems, use `cargo install`.
+`@mdrs/cli` installs a prebuilt binary for Linux, macOS and Windows on x64 and arm64. Each GitHub release also attaches those binaries with a `SHA256SUMS` file. On other systems, use `cargo install`. While MDRS is a pre-release, Cargo only installs it with an explicit version: replace `<version>` with the latest one on [crates.io](https://crates.io/crates/mdrs-language-server).
 
 ## Features
 

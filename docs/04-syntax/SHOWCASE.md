@@ -33,11 +33,11 @@ Escape any punctuation with a backslash: \*not italic\*, \# not a heading, and \
 
 ### Links and images
 
-Links can be [inline](https://commonmark.org "CommonMark"), [by reference][commonmark], or bare: https://commonmark.org and www.example.com both become links, as does an address like hello@example.com. Links to other sites open in a new tab and get a small arrow; [links within this site](/blog) don't.
+Links can be [inline](https://commonmark.org "CommonMark"), [by reference][commonmark], or bare: https://commonmark.org and www.example.com both become links, as does an address like hello@example.com. Links to other sites open in a new tab and get a small arrow; [links within this site](README.md) don't.
 
 [commonmark]: https://commonmark.org "CommonMark"
 
-![The site icon](/apple-touch-icon.png "Images are lazy-loaded")
+![The MDRS logo](https://raw.githubusercontent.com/farhnkrnapratma/mdrs/main/assets/logo/mdrs-gear-m-mark.png "Images are lazy-loaded")
 
 ### Definitions
 
