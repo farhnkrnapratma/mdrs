@@ -10,7 +10,7 @@ MDRS is built to render documents written by people you do not fully trust: comm
 - **Limited embeds.** `iframe` is only kept for YouTube and CodePen embed URLs.
 - **New tabs without `window.opener`.** Every `target="_blank"` link gets `rel="noopener noreferrer"`.
 - **No network access.** Rendering never makes a request. `get()` calls go to a fetcher you provide, and icons are embedded.
-- **Bounded work.** Documents, output, nesting and `get()` calls have [limits](02-limits.md), and rendering time grows in proportion to the input, so a hostile document cannot make a render hang.
+- **Bounded work.** Documents, output, nesting and `get()` calls have [limits](../05-reference/06-limits.md), and rendering time grows in proportion to the input, so a hostile document cannot make a render hang.
 
 ## What stays your job
 
@@ -24,3 +24,13 @@ MDRS is built to render documents written by people you do not fully trust: comm
 ## Reporting a vulnerability
 
 See [SECURITY.md](https://github.com/farhnkrnapratma/mdrs/blob/main/SECURITY.md) in the repository.
+
+## See also
+
+- [Limits](../05-reference/06-limits.md)
+- [Raw HTML](../04-syntax/01-markdown/08-raw-html.md)
+- [Live data](../02-guides/02-live-data.md)
+
+---
+
+[← Explanation](README.md) · [Documentation index](../README.md) · [Compatibility →](02-compatibility.md)

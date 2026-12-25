@@ -72,3 +72,7 @@ Step headings are normal headings: they get IDs and appear in the table of conte
 - Steps work inside tabs, details and callouts.
 
 Source: `src/containers.rs`, `src/steps.rs` (`parse_steps`).
+
+---
+
+[← Tabs and snippets](05-tabs-and-snippets.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Code blocks →](07-code-blocks.md)

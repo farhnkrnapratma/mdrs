@@ -75,3 +75,7 @@ Errors render the same `[define error]` marker as other [variables](13-variables
 | `Network access is unavailable in this context.` | The host rendered without a fetcher |
 
 Source: `src/define/evaluate.rs` (`get`), `src/define/fetcher.rs` (`check_get_url`, `MAX_GET_URLS`), `src/lib.rs` (`uses_live_data`).
+
+---
+
+[← Variables](13-variables.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Escaping →](15-escaping.md)

@@ -57,3 +57,7 @@ These two mistakes make the render fail; the editor preview shows the message in
 | The block is never closed  | `Close the references block with :::.`        |
 
 Source: `src/references.rs`.
+
+---
+
+[← Diagrams and charts](11-diagrams-and-charts.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Variables →](13-variables.md)

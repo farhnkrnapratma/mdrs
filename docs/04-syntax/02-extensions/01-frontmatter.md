@@ -51,3 +51,7 @@ It also returns the body without the frontmatter and leading blank lines, the na
 [`SHOWCASE.md`](../SHOWCASE.md) is a complete example that imports cleanly.
 
 Source: `src/frontmatter.rs` (`extract_frontmatter`, `import_post_document`), `src/lib.rs` (`render_markdown_unsafe`).
+
+---
+
+[← Raw HTML](../01-markdown/08-raw-html.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Directives →](02-directives.md)

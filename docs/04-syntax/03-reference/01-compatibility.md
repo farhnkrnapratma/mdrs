@@ -59,3 +59,7 @@ These are the only places where MDRS reads plain text differently. Each one is e
 The plan is to run the official [CommonMark spec examples](https://spec.commonmark.org) as a test suite, normalising away the extra classes and wrappers, alongside the regression tests above.
 
 Source: `src/markdown.rs`, `src/define/`, `src/frontmatter.rs`, `src/placeholders.rs`, `src/sanitize.rs`.
+
+---
+
+[← Conditionals](../02-extensions/16-conditionals.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Rendering pipeline →](02-rendering-pipeline.md)

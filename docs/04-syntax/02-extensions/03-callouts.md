@@ -97,3 +97,7 @@ Always the Bootstrap Icons GitHub logo.
 Lucide icons are inlined as SVG with `class="mdrs-icon mdrs-icon-<name>"` during rendering. Bootstrap Icons render as `<i class="mdrs-icon bi bi-<name>">` and rely on the Bootstrap Icons font, which the page must load.
 
 Source: `src/containers.rs`, `src/icons.rs`.
+
+---
+
+[← Directives](02-directives.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Details →](04-details.md)

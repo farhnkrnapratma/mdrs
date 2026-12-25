@@ -80,3 +80,7 @@ Heading IDs carry the prefix so they can't collide with the page around them. A 
 - The prefix stays out of the address bar. With `enhanceHeadingAnchors(container, { bareFragments: true })` the ¶ links point to `#setup`, and a page can write `#setup` to the URL when a table-of-contents entry or a same-document link is followed, and replace an older `#mdrs-setup` URL with `#setup` on load. `mdrsFragment(id)` strips the prefix. The title ¶ link points to the page URL without a fragment.
 
 Source: `src/sanitize.rs`, `src/headings.rs` (`inject_heading_ids`, `prefix_hash_links`).
+
+---
+
+[← Rendering pipeline](02-rendering-pipeline.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Roadmap →](04-roadmap.md)

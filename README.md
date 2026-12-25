@@ -7,74 +7,71 @@
 
 # MDRS
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/stZqvYiNAK17m5zy7ERCb/EGBRyRQ9CWeyLiSDGguM5Z/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/circleci/stZqvYiNAK17m5zy7ERCb/EGBRyRQ9CWeyLiSDGguM5Z/tree/main) [![codecov](https://codecov.io/gh/farhnkrnapratma/mdrs/graph/badge.svg)](https://codecov.io/gh/farhnkrnapratma/mdrs) [![npm](https://img.shields.io/npm/v/@mdrs/core?label=npm)](https://www.npmjs.com/package/@mdrs/core) [![crates.io](https://img.shields.io/crates/v/mdrs?label=crates.io)](https://crates.io/crates/mdrs) [![docs.rs](https://img.shields.io/docsrs/mdrs)](https://docs.rs/mdrs) [![Conventional Commits](https://img.shields.io/badge/Conventional_Commits-1.0.0-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org) [![Built with Nix](https://img.shields.io/badge/built_with-Nix-5277C3?logo=nixos&logoColor=white)](https://nixos.org) ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
+MDRS (Markdown Rich Syntax) is Markdown with callouts, tabs, steps, math, diagrams and document variables, and this is its reference renderer: Rust, for Node.js, Bun, browsers and Rust programs.
 
-**MDRS (Markdown Rich Syntax)** is a superset of Markdown. A plain Markdown document renders as it would anywhere else, and MDRS adds callouts, collapsible sections, steps, tabs, math, diagrams, extended task lists and document variables on top. This repository is the MDRS renderer: it turns MDRS into sanitized HTML, is written in Rust and is available as a crate, as an npm package for Node.js and Bun, and as WebAssembly for browsers.
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/stZqvYiNAK17m5zy7ERCb/EGBRyRQ9CWeyLiSDGguM5Z/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/circleci/stZqvYiNAK17m5zy7ERCb/EGBRyRQ9CWeyLiSDGguM5Z/tree/main) [![npm](https://img.shields.io/npm/v/@mdrs/core?label=npm)](https://www.npmjs.com/package/@mdrs/core) [![crates.io](https://img.shields.io/crates/v/mdrs?label=crates.io)](https://crates.io/crates/mdrs) ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
-MDRS files use the `.mdrs` extension.
-
-> **Alpha.** The API may still change before 1.0.0.
-
-## A taste
-
-```mdrs
-:::define
-project: "MDRS"
-:::
-
-# Hello from ${project}
-
-Plain **Markdown** works as usual.
-
-:::tip
-Directives open with `:::name` and close with a bare `:::`.
-:::
-
-:::details summary="What is rendered on the server?"
-Everything except charts, including math and Mermaid diagrams: $$ e^{i\pi} + 1 = 0 $$
-:::
-```
-
-The [MDRS syntax guide](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/README.md) describes every construct. This renderer is the reference implementation: every example in the guide is rendered and checked by the test suite.
-
-## Install
-
-```sh
-npm install @mdrs/core         # or: bun add @mdrs/core
-cargo add mdrs                 # Rust
-npm install --global @mdrs/cli # the mdrs-language-server command for editors
-```
-
-The npm package ships prebuilt native addons for Linux, macOS and Windows, and WebAssembly for browsers.
-
-## Usage
+## Example
 
 ```ts
 import { renderMarkdown } from "@mdrs/core";
 
-const html = renderMarkdown("# Hello\n\nA **rich** document.");
+console.log(renderMarkdown(`:::define
+project: "MDRS"
+:::
+
+# Hello from \${project}
+
+:::tip
+Directives open with \`:::name\` and close with a bare \`:::\`.
+:::`));
 ```
+
+Output:
+
+```html
+<h1>Hello from MDRS</h1>
+<div class="mdrs-alert mdrs-alert--tip">
+  <div class="mdrs-alert-title">
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mdrs-icon mdrs-icon-lightbulb"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+    <span>Tip</span>
+  </div>
+  <div class="mdrs-alert-content">
+<p>Directives open with <code>:::name</code> and close with a bare <code>:::</code>.</p>
+</div>
+</div>
+```
+
+## Quick start
+
+```sh
+mkdir hello-mdrs && cd hello-mdrs
+bun add @mdrs/core
+echo 'import { renderMarkdown } from "@mdrs/core"; console.log(renderMarkdown("# Hello\n\nA **rich** document."));' > render.ts
+bun render.ts
+```
+
+```html
+<h1>Hello</h1>
+<p>A <strong>rich</strong> document.</p>
+```
+
+## Features
+
+- **A superset of Markdown:** a plain Markdown document renders as it would anywhere else; MDRS syntax only takes effect where Markdown has no meaning.
+- **Rich blocks:** callouts, collapsible details, tabs, steps, seven task states, media embeds, references.
+- **Math and diagrams on the server:** KaTeX math and Mermaid diagrams render to HTML and SVG, with no script on the page.
+- **Document variables and live data:** `:::define`, expressions, conditionals and `get()` from JSON APIs through a fetcher you control.
+- **Safe output:** an allowlist sanitizer, safe URLs, and `mdrs-` prefixed classes and ids, so untrusted documents cannot take over the page.
+- **One renderer everywhere:** a Rust crate, a native addon for Node.js and Bun, and WebAssembly for browsers and edge runtimes, all with the same output.
+- **Editor and assistant support:** `mdrs-language-server` for any LSP editor, an agent skill and an MCP server.
 
 ## Documentation
 
-The documentation and a browser playground are online at [mdrs.fkp.my.id](https://mdrs.fkp.my.id); the site's source is in [`website/`](website).
+Read the documentation at [mdrs.fkp.my.id](https://mdrs.fkp.my.id), or in [`docs/`](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/README.md). Start with [Installation](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-getting-started/01-installation.md) and the [Quick start](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-getting-started/02-quick-start.md). The [syntax reference](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/README.md) is the specification of the language. The site's source is in [`website/`](website).
 
-- [Getting started](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/01-getting-started/README.md): installation and a first render
-- [Guides](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/02-guides/README.md): pages, live data, browsers and WebAssembly, storing HTML, Rust, AI assistants
-- [Reference](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/05-reference/README.md): the JavaScript and Rust APIs, options, output and command line
-- [Topics](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/06-topics/README.md): security, limits, compatibility and troubleshooting
-- [Language server](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/03-language-server.md): editor support, and the analysis and highlight.js grammar as libraries
-- [MDRS syntax guide](https://github.com/farhnkrnapratma/mdrs/blob/main/docs/04-syntax/README.md): every construct, with examples and the HTML they render to
+## Contributing, security and license
 
-## AI assistants
-
-- **Skill:** `bunx skills@latest add farhnkrnapratma/mdrs` installs the `mdrs` agent skill ([`skills/mdrs`](skills/mdrs/SKILL.md)), which teaches the syntax and what this renderer supports.
-- **MCP server:** `bunx @mdrs/mcp` runs a stdio [MCP](https://modelcontextprotocol.io) server with `check`, `render`, `syntax` and `directive` tools ([`mcp`](mcp/README.md)). In Claude Code: `claude mcp add mdrs -- bunx @mdrs/mcp`, or the hosted copy with `claude mcp add --transport http mdrs https://mcp.fkp.my.id/mdrs`.
-
-## Contributing
-
-Bug reports and pull requests are welcome. [`CONTRIBUTING.md`](https://github.com/farhnkrnapratma/mdrs/blob/main/CONTRIBUTING.md) explains how to build, test and submit changes.
-
-## License
-
-Licensed under either of the [Apache License, Version 2.0](https://github.com/farhnkrnapratma/mdrs/blob/main/LICENSE-APACHE) or the [MIT License](https://github.com/farhnkrnapratma/mdrs/blob/main/LICENSE-MIT), at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+- [`CONTRIBUTING.md`](https://github.com/farhnkrnapratma/mdrs/blob/main/CONTRIBUTING.md) explains how to build, test and submit changes.
+- [`SECURITY.md`](https://github.com/farhnkrnapratma/mdrs/blob/main/SECURITY.md) explains how to report a vulnerability.
+- Licensed under either of the [Apache License, Version 2.0](https://github.com/farhnkrnapratma/mdrs/blob/main/LICENSE-APACHE) or the [MIT License](https://github.com/farhnkrnapratma/mdrs/blob/main/LICENSE-MIT), at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

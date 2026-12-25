@@ -91,3 +91,7 @@ An absolute `http(s)` link to another site opens in a new tab and gets a small e
 MDRS also uses the image syntax for videos and renders AVIF images with a WebP fallback; see [Media and embeds](../02-extensions/09-media-and-embeds.md).
 
 Source: `src/inline.rs` (links and images), `src/sanitize.rs` (`sanitize_url`).
+
+---
+
+[← Emphasis and inline text](02-emphasis-and-inline.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Lists →](04-lists.md)

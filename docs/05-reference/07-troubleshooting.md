@@ -1,5 +1,7 @@
 # Troubleshooting
 
+Common problems with installing, rendering, styling and browsers, each with its cause and fix. Each guide also ends with the problems that belong to its task.
+
 ## Installing
 
 **`cargo install mdrs-language-server` says it cannot find the crate.**
@@ -20,13 +22,13 @@ Hover it: the `title` attribute names the problem, such as `'name' is undefined`
 Interpolation only works in a document with a `:::define` block, so plain Markdown that happens to contain `${…}` is left alone. Add the block, or check that it is the first thing after the frontmatter ([Variables](../04-syntax/02-extensions/13-variables.md)).
 
 **A `:::` directive renders as plain text.**
-The name is unknown, or the block is not closed, or it is nested deeper than 16 levels. The language server marks each case. Note that `:::verbatim` was renamed to `:::literal` in 0.1.0-alpha.9.
+The name is unknown, or the block is not closed, or it is nested deeper than 16 levels. The language server marks each case.
 
 **Every `get()` fails.**
 `renderMarkdown` and `prepareMarkdownPage` have no fetcher. Use the `WithFetcher` or `WithResponses` form ([Live data](../02-guides/02-live-data.md)). Also check that the URL uses `https` and a public host: `checkGetUrl(url)` tells you why a URL is refused.
 
 **Rendering throws `Markdown document is too large`.**
-The input is over 500,000 characters, or the HTML would be over 2,000,000. Split the document ([Limits](02-limits.md)).
+The input is over 500,000 characters, or the HTML would be over 2,000,000. Split the document ([Limits](06-limits.md)).
 
 ## Styling
 
@@ -40,7 +42,7 @@ Load the KaTeX stylesheet and fonts on the page.
 Load the Bootstrap Icons font stylesheet. Lucide icons are inline SVG and need nothing.
 
 **My own classes or ids disappeared from raw HTML.**
-The sanitizer keeps only `mdrs-*` and a few third-party classes, and ids that start with `mdrs-` ([Security](01-security.md)). Style the generated `mdrs-*` classes instead.
+The sanitizer keeps only `mdrs-*` and a few third-party classes, and ids that start with `mdrs-` ([Security](../06-explanation/01-security.md)). Style the generated `mdrs-*` classes instead.
 
 **Tabs and copy buttons do nothing.**
 They need the enhancers from `@mdrs/dom` in the browser ([Rendering pages](../02-guides/01-rendering-pages.md#interactive-parts)).
@@ -55,3 +57,12 @@ Node.js cannot fetch the module from a `file:` URL. Use the native `@mdrs/core`,
 
 **The bundle is large.**
 The full module is about 1.8 MB gzipped. Load it on demand with `@mdrs/core/lazy`, or use `@mdrs/core/sanitize` if you only clean HTML.
+
+## See also
+
+- [Limits](06-limits.md)
+- [Language server](../03-language-server.md)
+
+---
+
+[← Limits](06-limits.md) · [Documentation index](../README.md) · [Explanation →](../06-explanation/README.md)

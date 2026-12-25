@@ -37,9 +37,13 @@ These parts are fixed today and may become render options:
 | Tool | Plan |
 | --- | --- |
 | Language server | Shipped: diagnostics, completion, hover, symbols, folding and variable navigation over LSP, with the same analysis available in the browser through `@mdrs/core/language`. Still planned: icon name completion and footnote navigation |
-| Syntax highlighting | Shipped for highlight.js (`@mdrs/core/highlight`). Planned: a `tree-sitter-mdrs` grammar, plus a TextMate grammar for VS Code and GitHub Linguist |
+| Syntax highlighting | Shipped for highlight.js (`@mdrs/core/highlight`) and as a TextMate grammar in the VS Code extension. Planned: a `tree-sitter-mdrs` grammar and GitHub Linguist support |
 | Formatter | `mdrs fmt`, exposed to Prettier through a plugin |
 | Linter | `mdrs lint`: unclosed or unknown directives, missing required attributes, unused variables, broken footnote and heading links |
-| Editors | A VS Code extension bundling the grammar and the language server |
+| Editors | Shipped: a VS Code and VSCodium extension that bundles the grammar and the language server ([Language server](../../03-language-server.md#vs-code-and-vscodium)). |
 
 Source: `Cargo.toml`, `package.json`, `language-server/Cargo.toml`, `cli/package.json`, `mcp/package.json`.
+
+---
+
+[← Styling and theming](03-styling.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Reference →](../../05-reference/README.md)

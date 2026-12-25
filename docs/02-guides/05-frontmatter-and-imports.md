@@ -2,6 +2,10 @@
 
 A document can start with YAML frontmatter. The renderer leaves it out of the page; these functions give it to you. The rules for writing frontmatter are in [Frontmatter](../04-syntax/02-extensions/01-frontmatter.md).
 
+## Prerequisites
+
+- `@mdrs/core` [installed](../01-getting-started/01-installation.md).
+
 ## Read the frontmatter
 
 ```ts
@@ -73,3 +77,26 @@ markdownToPlainText("# Title\n\nSome **bold** text with a [link](https://example
 ## Recognising MDRS files
 
 `isMdrsPath(path)` is `true` when a path ends in `.mdrs`, in any letter case, and `FILE_EXTENSION` is `"mdrs"`.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| The frontmatter is ignored | It must start on the first line with `---` and be valid YAML nested at most 16 levels deep |
+| The frontmatter shows up in the page | Only a block on the very first line is frontmatter; anything later is ordinary Markdown |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [Using MDRS from Rust](06-rust.md): do the same from Rust.
+- [Frontmatter syntax](../04-syntax/02-extensions/01-frontmatter.md): the rules for writing frontmatter.
+
+## See also
+
+- [JavaScript API: Text and frontmatter](../05-reference/01-javascript-api.md#text-and-frontmatter)
+- [Frontmatter](../04-syntax/02-extensions/01-frontmatter.md)
+
+---
+
+[← Storing rendered HTML](04-storing-rendered-html.md) · [Documentation index](../README.md) · [Using MDRS from Rust →](06-rust.md)

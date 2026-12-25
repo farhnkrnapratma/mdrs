@@ -2,6 +2,11 @@
 
 In a browser, `@mdrs/core` runs the same Rust renderer compiled to WebAssembly. The functions and their results are the same as in Node.js.
 
+## Prerequisites
+
+- `@mdrs/core` [installed](../01-getting-started/01-installation.md).
+- A bundler that supports the `browser` export condition and `.wasm` assets, such as Vite, or a runtime that runs WebAssembly.
+
 ## Through a bundler
 
 Bundlers that honour the `browser` export condition (Vite, webpack, esbuild, Rollup with the node-resolve plugin) pick the WebAssembly build for a plain import:
@@ -86,3 +91,27 @@ The [MCP server](07-ai-assistants.md) runs this way on Cloudflare Workers.
 ## Editor features in the browser
 
 `@mdrs/core/language` exposes the language server's analysis (diagnostics, completion, hover) as a third, smaller module, and `@mdrs/core/highlight` a highlight.js grammar for MDRS. Both are described in [Language server](../03-language-server.md#library).
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `load()` fails in Node.js | Node.js cannot fetch the module from a `file:` URL. Use the native `@mdrs/core`, or pass the module bytes to `load()` |
+| The bundle is large | The full module is about 1.8 MB gzipped. Load it on demand with `@mdrs/core/lazy`, or use `@mdrs/core/sanitize` if you only clean HTML |
+| A render throws before `load()` finished | With `@mdrs/core/lazy`, `await load()` before the first render |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [Storing rendered HTML](04-storing-rendered-html.md): avoid rendering in the browser at all.
+- [Language server](../03-language-server.md#library): run diagnostics and completion in a browser editor.
+
+## See also
+
+- [JavaScript API: Entry points](../05-reference/01-javascript-api.md#entry-points)
+- [Compatibility: Runtimes](../06-explanation/02-compatibility.md#runtimes)
+
+---
+
+[← Live data](02-live-data.md) · [Documentation index](../README.md) · [Storing rendered HTML →](04-storing-rendered-html.md)

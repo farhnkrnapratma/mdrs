@@ -95,3 +95,7 @@ Conditionals run after the `:::define` block is evaluated and before interpolati
 A condition that fails to evaluate renders a `[define error]` marker in place of the conditional. An unmatched or unclosed `:::if` line renders as plain text, and an unmatched or unclosed `${if}` marker renders a `[define error]` marker. `validate_define_for_save` evaluates every condition of every branch and reports these messages, so a host can refuse to save a document that has them.
 
 Source: `src/define/conditionals.rs`, `src/lib.rs` (`validate_define_for_save`, `uses_live_data`).
+
+---
+
+[← Escaping](15-escaping.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Compatibility →](../03-reference/01-compatibility.md)

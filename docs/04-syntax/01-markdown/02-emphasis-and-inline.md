@@ -66,3 +66,7 @@ Visible text.
 ```
 
 Source: `src/markdown.rs` (pulldown-cmark), `src/inline.rs`, `src/sanitize.rs`.
+
+---
+
+[← Paragraphs and headings](01-paragraphs-and-headings.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Links and images →](03-links-and-images.md)

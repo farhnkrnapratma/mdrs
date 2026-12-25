@@ -2,10 +2,10 @@
 
 Every rendering function takes an optional options object (JavaScript) or a `&RenderOptions` (Rust).
 
-| JavaScript | Rust | Type | Default |
-| --- | --- | --- | --- |
-| `internalOrigins` | `internal_origins` | `readonly string[]` / `Vec<String>` | none |
-| `diagrams` | `diagrams` | `"pelers" \| "placeholder"` / `Diagrams` | `"pelers"` / `Diagrams::Pelers` |
+| JavaScript | Rust | Type | Default | Description | Example |
+| --- | --- | --- | --- | --- | --- |
+| `internalOrigins` | `internal_origins` | `readonly string[]` / `Vec<String>` | none | Origins whose absolute links open in the same tab | `["https://example.com"]` |
+| `diagrams` | `diagrams` | `"pelers" \| "placeholder"` / `Diagrams` | `"pelers"` / `Diagrams::Pelers` | Draw Mermaid diagrams as SVG, or leave a placeholder for the browser | `"placeholder"` |
 
 ## `internalOrigins`
 
@@ -28,3 +28,12 @@ How ```` ```mermaid ```` blocks are emitted.
 Charts are always placeholders, whatever this option says; `@mdrs/dom` draws them in the browser.
 
 Changing an option changes the output, so stored renders made with other options must be rendered again ([Storing rendered HTML](../02-guides/04-storing-rendered-html.md)).
+
+## See also
+
+- [Output](04-output.md)
+- [Storing rendered HTML](../02-guides/04-storing-rendered-html.md)
+
+---
+
+[← Rust API](02-rust-api.md) · [Documentation index](../README.md) · [Output →](04-output.md)

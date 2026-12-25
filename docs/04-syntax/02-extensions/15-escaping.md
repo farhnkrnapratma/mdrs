@@ -30,8 +30,6 @@ To show a fenced block that itself contains a fence, make the outer fence longer
 
 `:::literal` outputs its body as escaped, preformatted text. It is protected before conditionals, variables, math and directives run, so nothing inside it is interpreted. Unlike a code block it has no language, header bar or copy button.
 
-`:::literal` replaced `:::verbatim` in 0.1.0-alpha.9. The old name is now an unknown directive, so a `:::verbatim` block renders as plain text ([Unknown and broken directives](02-directives.md#unknown-and-broken-directives)).
-
 ```mdrs
 :::literal
 ${not_a_variable} $$not math$$ <b>not bold</b>
@@ -80,3 +78,7 @@ In a document without `:::define`, nothing needs escaping: `${…}` is already p
 A single `$` never starts math, so prices need no escaping: `It costs $5`. Doubled dollars followed by a digit, as in `$$5 and $$10`, aren't math either ([Math](10-math.md#inline-math)).
 
 Source: `src/literal.rs`, `src/math.rs`, `src/define/interpolation.rs`, `src/define/block.rs` (`has_define_entries`).
+
+---
+
+[← Live data: `get()`](14-live-data.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Conditionals →](16-conditionals.md)

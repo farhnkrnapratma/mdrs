@@ -88,3 +88,7 @@ A heading may contain inline math. Its ID and its table-of-contents entry use th
 `$$` inside code spans and fenced code blocks is left alone.
 
 Source: `src/math.rs` (KaTeX through katex-rs).
+
+---
+
+[← Media and embeds](09-media-and-embeds.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Diagrams and charts →](11-diagrams-and-charts.md)

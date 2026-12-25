@@ -80,3 +80,7 @@ Markdown still works inside when blank lines surround it.
 ```
 
 Source: `src/sanitize.rs`, `src/details.rs` (`parse_details_blocks`).
+
+---
+
+[← Footnotes](07-footnotes.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [Frontmatter →](../02-extensions/01-frontmatter.md)

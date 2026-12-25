@@ -26,3 +26,12 @@ Rendering time grows in proportion to the document's size. The test suite checks
 ## Live data
 
 The renderer does not limit how long your fetcher takes or how much it returns. Set those limits in the fetcher ([Live data](../02-guides/02-live-data.md#a-safe-fetcher-on-a-server)).
+
+## See also
+
+- [Security](../06-explanation/01-security.md)
+- [Troubleshooting](07-troubleshooting.md)
+
+---
+
+[← Command line](05-command-line.md) · [Documentation index](../README.md) · [Troubleshooting →](07-troubleshooting.md)

@@ -2,6 +2,11 @@
 
 Two packages teach an AI assistant to write MDRS: an agent skill, which needs nothing running, and an MCP server, which can also check and render documents.
 
+## Prerequisites
+
+- An AI assistant that loads agent skills or MCP servers, such as Claude Code.
+- Bun or Node.js 20 or newer to run the MCP server.
+
 ## The agent skill
 
 ```sh
@@ -38,3 +43,25 @@ The hosted copy allows about 20 requests a minute per client and answers `429` b
 The resource `mdrs://syntax` holds the whole syntax reference.
 
 A good loop for an assistant: write the document, call `check` until it reports nothing, then `render` to see the result.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| The assistant does not know the syntax | Install the skill in the project, or add the MCP server and ask the assistant to call `syntax` |
+| `bunx @mdrs/mcp` exits at once | It is a stdio server: run it from your assistant's MCP configuration, not in a terminal |
+
+More problems and fixes are in [Troubleshooting](../05-reference/07-troubleshooting.md).
+
+## Next steps
+
+- [Language server](../03-language-server.md): the same checks in your editor.
+- [Syntax reference](../04-syntax/README.md): what the assistant learns.
+
+## See also
+
+- [Command line: mdrs-mcp](../05-reference/05-command-line.md#mdrs-mcp)
+
+---
+
+[← Using MDRS from Rust](06-rust.md) · [Documentation index](../README.md) · [Language server →](../03-language-server.md)

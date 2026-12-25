@@ -108,3 +108,7 @@ data:
 Every chart has an options menu with **Copy spec JSON**.
 
 Source: `src/blocks.rs` (`code_block`), `src/diagrams.rs` (Mermaid through [pelers](https://github.com/farhnkrnapratma/pelers)).
+
+---
+
+[← Math](10-math.md) · [Syntax reference](../README.md) · [Documentation index](../../README.md) · [References →](12-references.md)
