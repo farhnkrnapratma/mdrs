@@ -1,43 +1,22 @@
 # Changelog
 
-All notable changes to MDRS are recorded here: the `mdrs` crate, `@mdrs/core`, `@mdrs/cli` and the
-`mdrs-language-server` binary, which share one version. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions are zero-based pre-releases
-until 1.0.0.
+All notable changes to MDRS are recorded here: the `mdrs` crate, `@mdrs/core`, `@mdrs/cli`, `@mdrs/mcp`, the `mdrs-language-server` binary and the editor extensions, which share one version (the extensions map it to `major.minor.patch`, see [`extensions/README.md`](extensions/README.md)). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow ZeroVer: the major is always 0, so every version is `0.y.z` or a pre-release of one (`0.y.z-alpha.N`, `-beta.N`, `-rc.N`).
 
-## [0.1.0-alpha.10]
+## [Unreleased]
 
-### BREAKING
+## [0.1.0-alpha.1] - 2027-01-02
 
-- Heading ids follow GitHub's rules, so `#links` written against GitHub or github-slugger
-  resolve. The heading text is decoded before it is slugged (`Raw <details>` gives
-  `mdrs-raw-details`, not `mdrs-raw-ltdetailsgt`; `Don't` gives `mdrs-dont`), letters and digits
-  in every script are kept (`Café` gives `mdrs-café`), each space becomes one hyphen, and
-  leading or trailing spaces and runs of hyphens are no longer trimmed or merged (`A - B` gives
-  `mdrs-a---b`). Headings whose text is plain ASCII words keep their ids. `RENDER_VERSION` is now
-  10: rebuild stored renders, and check links to headings with punctuation or non-ASCII text.
+The first release of MDRS (Markdown Rich Syntax): a superset of Markdown with rich blocks, math, diagrams and live data, rendered to safe HTML by one Rust renderer.
 
-## [0.1.0-alpha.9]
+### Added
 
-### BREAKING
+- The MDRS syntax on top of CommonMark and GitHub Flavored Markdown: callouts, collapsible details, tabs, steps, seven task states, media embeds, references, `:::literal` blocks, document variables with `:::define`, expressions and conditionals, and `get()` from JSON APIs through a fetcher you control. A plain Markdown document renders as it would anywhere else.
+- KaTeX math and Mermaid diagrams (drawn by pelers) rendered to HTML and SVG on the server, with no script on the page.
+- Safe output: an allowlist sanitizer, URL checks, and `mdrs-` prefixed classes and ids. Heading ids follow GitHub's rules, so links written for GitHub resolve. `RENDER_VERSION` tells stored renders apart.
+- The Rust crate `mdrs`, and the npm package `@mdrs/core`: a prebuilt native addon for Node.js and Bun on Linux (x64 and arm64, glibc), macOS (x64 and arm64) and Windows (x64 and arm64), and WebAssembly builds for browsers, edge runtimes and other platforms through `@mdrs/core/lazy`, all with the same output.
+- Editor support: `mdrs-language-server` (diagnostics, completion, hover, outline, folding, go to definition and references) from `@mdrs/cli` or Cargo, a VS Code extension and a Zed extension.
+- Assistant support: an agent skill and the MCP server `@mdrs/mcp`.
+- Documentation: getting started, guides, the language server, the syntax reference (which is the specification), the API and option reference, limits, troubleshooting, and notes on security and compatibility.
 
-- `:::verbatim` is renamed to `:::literal`, with the same output, and the longer `::::literal`
-  fence works as before. The old name is removed with no alias. A `:::verbatim` block is now an
-  unknown directive and renders as plain text. Replace `:::verbatim` with `:::literal` in your
-  documents. The language server, completions, hovers and the highlight grammar use the new name.
-
-### Fixed
-
-- Rendering is linear in the document size again. Each unclosed `:::verbatim` opener scanned to
-  the end of the document, restoring the blocks searched the whole output once per block, and the
-  sanitizer scanned the open-element stack for every tag. A document of 8,000 unclosed openers
-  took 633 ms and now takes 39 ms. The output does not change.
-
-### Changed
-
-- The crate depends on `pelers` 0.1.0-alpha.5. The pelers 1.0.0-alpha releases are yanked, so
-  a fresh resolve of `mdrs` 0.1.0-alpha.8 fails; use 0.1.0-alpha.9.
-- `RenderOptions.internalOrigins` accepts a `readonly string[]` in the TypeScript types.
-
-[0.1.0-alpha.10]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.10
-[0.1.0-alpha.9]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.9
+[Unreleased]: https://github.com/farhnkrnapratma/mdrs/compare/v0.1.0-alpha.1...develop
+[0.1.0-alpha.1]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.1

@@ -35,7 +35,7 @@ async function save(id: string, source: string) {
 
 ## The render version
 
-`RENDER_VERSION` is a number that changes whenever the renderer produces different HTML for the same source: a syntax change, a fix in the output, a new sanitizer rule. Stamp each stored render with it, and render again when the stamp differs from the version you are running:
+`RENDER_VERSION` is a number that changes whenever the renderer produces different HTML for the same source: a syntax change, a fix in the output, a new sanitizer rule. It is a counter that only goes up, separate from the package version, so a newer release never reuses an older number. Stamp each stored render with it, and render again when the stamp differs from the version you are running:
 
 ```ts
 function isStale(row: { renderVersion: number }): boolean {

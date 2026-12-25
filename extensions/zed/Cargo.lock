@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "zed-mdrs"
-version = "0.1.10"
+version = "0.1.1"
 dependencies = [
  "sha2",
  "zed_extension_api",
