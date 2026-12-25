@@ -23,9 +23,9 @@ The native addon and the WebAssembly module are built from the same Rust code an
 
 ## Versions
 
-MDRS is a pre-release (`0.1.0-alpha.N`). Until 1.0:
+MDRS follows ZeroVer: every version is `0.y.z` or a pre-release of one, such as `0.1.0-alpha.1`. So:
 
-- a new alpha can change syntax or output, and breaking changes are listed in the [changelog](https://github.com/farhnkrnapratma/mdrs/blob/main/CHANGELOG.md);
+- a new release can change syntax or output, and breaking changes are listed in the [changelog](https://github.com/farhnkrnapratma/mdrs/blob/main/CHANGELOG.md);
 - `RENDER_VERSION` tells stored renders apart ([Storing rendered HTML](../02-guides/04-storing-rendered-html.md));
 - pin exact versions, and note that `cargo install` needs an explicit `--version` for a pre-release.
 
