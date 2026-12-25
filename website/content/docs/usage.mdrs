@@ -11,11 +11,13 @@ order: 1
 
 The npm package ships prebuilt native addons as optional dependencies, so nothing is compiled on install:
 
-| OS      | Architectures                                                  |
-| ------- | -------------------------------------------------------------- |
-| Linux   | x64 and arm64 (glibc and musl), armv7, ppc64le, s390x, riscv64 |
-| macOS   | arm64, x64                                                     |
-| Windows | x64, arm64, ia32                                               |
+| OS            | Architectures |
+| ------------- | ------------- |
+| Linux (glibc) | x64, arm64    |
+| macOS         | arm64, x64    |
+| Windows       | x64, arm64    |
+
+On other platforms, such as Alpine Linux (musl), use the WebAssembly build through `@mdrs/core/lazy`.
 
 ## Node.js and Bun
 

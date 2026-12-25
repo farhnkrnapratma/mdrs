@@ -152,6 +152,10 @@ jobs:
       # test:native checks the wasm target with --offline, so fetch every dependency first
       - run: cargo fetch --locked
       - run: bun run test:native
+      - run:
+          name: Check that the committed loader matches the build
+          command: git diff --exit-code -- index.native.js index.native.d.ts
+      - run: bun test scripts/
       - setup-wasm-tools
       - run: bun run build:wasm
       - run: bun run test:wasm
@@ -367,6 +371,9 @@ jobs:
     parameters:
       target:
         type: string
+      binding:
+        type: boolean
+        default: true
     executor: rust
     steps:
       - checkout
@@ -384,15 +391,18 @@ jobs:
               echo 'export PATH="$HOME/zig-x86_64-linux-0.17.1:$PATH"' >> "$BASH_ENV"
               cargo install cargo-zigbuild --locked --version 0.24.1
             fi
-      - run:
-          name: Build binding
-          command: |
-            if [ "<< parameters.target >>" = "x86_64-unknown-linux-gnu" ]; then
-              bun run build:release --target << parameters.target >>
-            else
-              bun run build:release --target << parameters.target >> -x
-            fi
-      - run: mkdir -p artifacts/bindings-<< parameters.target >> && mv *.node artifacts/bindings-<< parameters.target >>/
+      - when:
+          condition: << parameters.binding >>
+          steps:
+            - run:
+                name: Build binding
+                command: |
+                  if [ "<< parameters.target >>" = "x86_64-unknown-linux-gnu" ]; then
+                    bun run build:release --target << parameters.target >>
+                  else
+                    bun run build:release --target << parameters.target >> -x
+                  fi
+            - run: mkdir -p artifacts/bindings-<< parameters.target >> && mv *.node artifacts/bindings-<< parameters.target >>/
       - run:
           name: Build the language server
           command: |
@@ -444,6 +454,10 @@ jobs:
             - artifacts
 
   build-windows:
+    parameters:
+      targets:
+        type: string
+        default: "'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc'"
     executor: win/default
     steps:
       - checkout
@@ -458,7 +472,7 @@ jobs:
           command: |
             $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
             bun install --frozen-lockfile
-            foreach ($target in 'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc', 'i686-pc-windows-msvc') {
+            foreach ($target in << parameters.targets >>) {
               rustup target add $target
               bun run build:release --target $target
               New-Item -ItemType Directory -Force "artifacts/bindings-$target" | Out-Null
@@ -474,6 +488,43 @@ jobs:
           paths:
             - artifacts
 
+  release-gate:
+    executor: rust
+    resource_class: small
+    steps:
+      - checkout
+      - setup-bun
+      - run: gpg --version
+      - run:
+          name: Fetch every release tag
+          command: git fetch --quiet --force --tags origin
+      - run:
+          name: Check the tag against the release standard
+          command: bun scripts/release-gate.ts "$CIRCLE_TAG" --notes notes.md
+      - persist_to_workspace:
+          root: .
+          paths: [notes.md]
+
+  github-release:
+    executor: rust
+    resource_class: small
+    steps:
+      - attach_workspace:
+          at: .
+      - run:
+          name: Create the GitHub release
+          command: |
+            prerelease=false
+            case "$CIRCLE_TAG" in *-*) prerelease=true ;; esac
+            jq -n --arg tag "$CIRCLE_TAG" --rawfile body notes.md --argjson pre "$prerelease" \
+              '{tag_name: $tag, name: $tag, body: $body, prerelease: $pre}' |
+              curl -fsS -X POST \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                --data @- \
+                "https://api.github.com/repos/$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME/releases" > /dev/null
+
   publish:
     executor: rust
     steps:
@@ -482,6 +533,20 @@ jobs:
           at: .
       - setup-bun
       - run: bun install --frozen-lockfile
+      - run:
+          name: Check the tag matches every package and crate version
+          command: |
+            versions="package.json=$(node -p "require('./package.json').version")"
+            versions="$versions mcp/package.json=$(node -p "require('./mcp/package.json').version")"
+            for toml in Cargo.toml language-server/Cargo.toml; do
+              versions="$versions $toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$toml" | head -1)"
+            done
+            for entry in $versions; do
+              if [ "v${entry#*=}" != "$CIRCLE_TAG" ]; then
+                echo "${entry%%=*} is ${entry#*=}, the tag is $CIRCLE_TAG"
+                exit 1
+              fi
+            done
       - run: bunx napi create-npm-dirs
       - run: bunx napi artifacts --output-dir artifacts
       - setup-wasm-tools
@@ -654,6 +719,12 @@ workflows:
 
   release:
     jobs:
+      - release-gate:
+          filters: &release-builds
+            tags:
+              only: /^v.*/
+            branches:
+              ignore: /.*/
       - build-linux:
           name: build-<< matrix.target >>
           matrix:
@@ -661,17 +732,17 @@ workflows:
               target:
                 - x86_64-unknown-linux-gnu
                 - aarch64-unknown-linux-gnu
+          filters: *release-builds
+      # The musl builds only make the static language server binaries for @mdrs/cli; no musl addon is published.
+      - build-linux:
+          name: build-<< matrix.target >>
+          binding: false
+          matrix:
+            parameters:
+              target:
                 - x86_64-unknown-linux-musl
                 - aarch64-unknown-linux-musl
-                - armv7-unknown-linux-gnueabihf
-                - powerpc64le-unknown-linux-gnu
-                - s390x-unknown-linux-gnu
-                - riscv64gc-unknown-linux-gnu
-          filters: &release-builds
-            tags:
-              only: /^v.*/
-            branches:
-              ignore: /.*/
+          filters: *release-builds
       - build-macos:
           filters: *release-builds
       - build-windows:
@@ -679,21 +750,19 @@ workflows:
       - publish:
           context: npm-publish
           requires:
+            - release-gate
             - build-x86_64-unknown-linux-gnu
             - build-aarch64-unknown-linux-gnu
             - build-x86_64-unknown-linux-musl
             - build-aarch64-unknown-linux-musl
-            - build-armv7-unknown-linux-gnueabihf
-            - build-powerpc64le-unknown-linux-gnu
-            - build-s390x-unknown-linux-gnu
-            - build-riscv64gc-unknown-linux-gnu
             - build-macos
             - build-windows
-          filters:
-            tags:
-              only: /^v.*/
-            branches:
-              ignore: /.*/
+          filters: *release-builds
+      - github-release:
+          context: github-release
+          requires:
+            - publish
+          filters: *release-builds
       - extensions-release:
           requires:
             - publish
@@ -729,7 +798,8 @@ workflows:
                 - s390x-unknown-linux-gnu
                 - riscv64gc-unknown-linux-gnu
       - build-macos
-      - build-windows
+      - build-windows:
+          targets: "'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc', 'i686-pc-windows-msvc'"
 
   azure-whoami:
     when: << pipeline.parameters.azure-whoami >>

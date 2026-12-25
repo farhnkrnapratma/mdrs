@@ -24,11 +24,11 @@ The package ships its own TypeScript types.
 
 | OS | Architectures |
 | --- | --- |
-| Linux | x64 and arm64 (glibc and musl), armv7, ppc64le, s390x, riscv64 |
+| Linux (glibc) | x64, arm64 |
 | macOS | arm64, x64 |
-| Windows | x64, arm64, ia32 |
+| Windows | x64, arm64 |
 
-Anywhere else, use the WebAssembly build through `@mdrs/core/lazy`.
+Anywhere else, such as Alpine Linux (musl) or 32-bit ARM, there is no native addon and `@mdrs/core` does not switch to WebAssembly by itself: use the WebAssembly build through `@mdrs/core/lazy`.
 
 ## Rust
 
