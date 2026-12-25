@@ -52,7 +52,7 @@ cargo run --example showcase_render -- path/to/file.mdrs > out.html
 src/lib.rs          public API
 src/markdown.rs     CommonMark rendering
 src/containers.rs   block directives (:::note, :::tabs, …)
-src/define.rs       :::define variables, expressions and conditionals
+src/define/         :::define variables, expressions and conditionals
 src/headings.rs     heading ids and structure
 src/sanitize.rs     HTML sanitization
 src/bindings/       Node.js (napi) and WebAssembly (wasm) glue
@@ -60,7 +60,7 @@ docs/04-syntax/     the syntax guide; its examples are the render fixtures
 examples/           showcase_render: renders a .mdrs file to HTML
 benches/            rendering baseline
 scripts/            binding checks and the fixture generator
-index.js            JavaScript entry over the generated native loader
+ts/                 JavaScript entry points (built to dist/) over index.native.js
 website/            mdrs.fkp.my.id, its own Bun project (see website/README.md)
 ```
 

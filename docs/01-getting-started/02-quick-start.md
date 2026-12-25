@@ -40,7 +40,7 @@ Run it with `node render.mjs` or `bun render.mjs`. Output:
 </div>
 ```
 
-`renderMarkdown` returns sanitized HTML as a string. It runs synchronously and throws an `Error` only when the document is too large (more than 500,000 characters) or breaks a structural rule, such as having two `:::references` blocks. Mistakes inside a document, such as an unknown variable, render as visible markers instead of throwing.
+`renderMarkdown` returns sanitized HTML as a string. It runs synchronously and throws an `Error` only when the document is too large (more than 500,000 characters), its HTML would be too large (more than 2,000,000 characters), or it breaks a structural rule, such as having two `:::references` blocks. Mistakes inside a document, such as an unknown variable, render as visible markers instead of throwing.
 
 ## 2. Render a page with a table of contents
 
