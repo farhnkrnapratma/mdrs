@@ -73,5 +73,6 @@ Read the documentation at [mdrs.fkp.my.id](https://mdrs.fkp.my.id), or in [`docs
 ## Contributing, security and license
 
 - [`CONTRIBUTING.md`](https://github.com/farhnkrnapratma/mdrs/blob/main/CONTRIBUTING.md) explains how to build, test and submit changes.
+- Everyone taking part in this project follows the [Code of Conduct](https://github.com/farhnkrnapratma/mdrs/blob/main/CODE_OF_CONDUCT.md).
 - [`SECURITY.md`](https://github.com/farhnkrnapratma/mdrs/blob/main/SECURITY.md) explains how to report a vulnerability.
 - Licensed under either of the [Apache License, Version 2.0](https://github.com/farhnkrnapratma/mdrs/blob/main/LICENSE-APACHE) or the [MIT License](https://github.com/farhnkrnapratma/mdrs/blob/main/LICENSE-MIT), at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
