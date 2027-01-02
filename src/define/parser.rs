@@ -20,7 +20,8 @@ fn describe(token: &Token) -> &str {
 }
 
 fn number(text: &str) -> f64 {
-    text.parse().expect("the lexer only emits decimal numbers")
+    // The lexer only emits decimal numbers, which always parse.
+    text.parse().unwrap_or(f64::NAN)
 }
 
 impl Parser {

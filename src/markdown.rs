@@ -97,7 +97,7 @@ pub(crate) fn encode_uri_component(value: &str) -> String {
             output.push(byte as char);
         } else {
             output.push('%');
-            write!(output, "{byte:02X}").unwrap();
+            let _ = write!(output, "{byte:02X}");
         }
     }
     output

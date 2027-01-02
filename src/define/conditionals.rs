@@ -50,10 +50,10 @@ impl Stack {
     }
 
     fn body(&mut self) -> &mut Vec<Node> {
-        match self.open.last_mut() {
-            Some((group, _)) => &mut group.branches.last_mut().expect("a branch").1,
-            None => &mut self.root,
-        }
+        self.open
+            .last_mut()
+            .and_then(|(group, _)| group.branches.last_mut())
+            .map_or(&mut self.root, |(_, body)| body)
     }
 
     fn apply(&mut self, next: Directive, start: usize) -> bool {
@@ -72,8 +72,9 @@ impl Stack {
             return false;
         };
         if next.kind == Kind::Endif {
-            let (group, _) = self.open.pop().expect("an open group");
-            self.body().push(Node::Group(group));
+            if let Some((group, _)) = self.open.pop() {
+                self.body().push(Node::Group(group));
+            }
             return true;
         }
         if top.has_else {

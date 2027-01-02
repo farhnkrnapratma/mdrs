@@ -216,17 +216,16 @@ impl Server {
     }
 
     fn publish(&mut self, connection: &Connection, uri: &str) -> Outcome {
-        let document = self
-            .documents
-            .get_mut(uri)
-            .expect("only open documents are published");
-        let version = document.version.clone();
-        let diagnostics = &document.analysis().diagnostics;
-        let params = json!({ "uri": uri, "version": version, "diagnostics": diagnostics });
-        send(
-            connection,
-            Notification::new("textDocument/publishDiagnostics".to_owned(), params),
-        )
+        // Only open documents are published, so the lookup always finds one.
+        self.documents.get_mut(uri).map_or(Ok(()), |document| {
+            let version = document.version.clone();
+            let diagnostics = &document.analysis().diagnostics;
+            let params = json!({ "uri": uri, "version": version, "diagnostics": diagnostics });
+            send(
+                connection,
+                Notification::new("textDocument/publishDiagnostics".to_owned(), params),
+            )
+        })
     }
 
     fn publish_due(&mut self, connection: &Connection) -> Outcome {

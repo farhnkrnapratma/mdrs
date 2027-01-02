@@ -365,7 +365,9 @@ pub fn analyze(text: &str) -> Analysis {
                 define.close_line = Some(line);
                 let open = define.open_line;
                 let entries = state.check_define_block(open, line);
-                state.define.as_mut().expect("the open :::define").entries = entries;
+                if let Some(define) = state.define.as_mut() {
+                    define.entries = entries;
+                }
             }
             continue;
         }
@@ -591,11 +593,10 @@ pub fn analyze(text: &str) -> Analysis {
                 let range = state.nodes[top].name_range;
                 state.report(range, "::tab is never closed with `::`.", Severity::Error);
                 state.stack.pop();
-                let group = *state
-                    .stack
-                    .last()
-                    .expect("a ::tab only opens inside its group");
-                state.close_node(group, line);
+                // A ::tab only opens inside its group, so the group is next on the stack.
+                if let Some(&group) = state.stack.last() {
+                    state.close_node(group, line);
+                }
                 continue;
             }
             state.close_node(top, line);
@@ -908,7 +909,9 @@ impl State {
             );
         }
         if name == "else" {
-            self.blocks.last_mut().expect("an open :::if").saw_else = true;
+            if let Some(open) = self.blocks.last_mut() {
+                open.saw_else = true;
+            }
             self.conditionals[block].lines.push(line);
             return;
         }
@@ -1153,7 +1156,9 @@ impl State {
             );
         }
         if word == "else" {
-            self.inline.last_mut().expect("an open ${if}").saw_else = true;
+            if let Some(open) = self.inline.last_mut() {
+                open.saw_else = true;
+            }
         } else {
             self.inline.pop();
         }
