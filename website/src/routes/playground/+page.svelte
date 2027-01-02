@@ -5,12 +5,12 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 -->
 
 <script lang="ts">
-    import IconButton from '@farhnkrnapratma/docs-ui/components/IconButton.svelte';
-    import PlaygroundShell from '@farhnkrnapratma/docs-ui/layout/PlaygroundShell.svelte';
+    import IconButton from '@docvelte/docvelte/ui/components/IconButton.svelte';
+    import PlaygroundShell from '@docvelte/docvelte/ui/layout/PlaygroundShell.svelte';
     import { Copy, Link } from '@lucide/svelte';
     import { replaceState } from '$app/navigation';
-    import MdrsHtml from '@mdrs/dom/MdrsHtml.svelte';
-    import CodeEditor from '@mdrs/editor/CodeEditor.svelte';
+    import MdrsHtml from '@docvelte/docvelte/dom/MdrsHtml.svelte';
+    import CodeEditor from '@docvelte/editor/CodeEditor.svelte';
     import { onMount } from 'svelte';
     import Brand from '#lib/Brand.svelte';
     import { encodeSource, sharedSource } from '#lib/playground.ts';
@@ -32,7 +32,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
         } catch {
             notice = 'The shared link could not be read.';
         }
-        import('@mdrs/core/lazy')
+        import('@mdrs/mdrs/lazy')
             .then(async lib => {
                 await lib.load();
                 engine = lib as unknown as Engine;

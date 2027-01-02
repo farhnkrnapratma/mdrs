@@ -7,12 +7,12 @@ description: Mdrs is a superset of Markdown with callouts, steps, tabs, math, di
 
 MDRS (Markdown Rich Syntax) is a superset of Markdown. A plain Markdown document renders as it would anywhere else, and MDRS adds callouts, collapsible sections, steps, tabs, math, diagrams, extended task lists and document variables on top.
 
-The renderer is written in Rust and ships as the `mdrs` crate, as `@mdrs/core` on npm with native addons for Node.js and Bun, and as WebAssembly for browsers. Try it in the [playground](/playground), or read the [usage guide](/docs/usage).
+The renderer is written in Rust and ships as the `mdrs` crate, as `@mdrs/mdrs` on npm with native addons for Node.js and Bun, and as WebAssembly for browsers. Try it in the [playground](/playground), or read the [usage guide](/docs/usage).
 
 ## How it works
 
 ```ts
-import { renderMarkdown } from "@mdrs/core";
+import { renderMarkdown } from "@mdrs/mdrs";
 
 renderMarkdown("# Hello\n\nA **rich** document.");
 ```

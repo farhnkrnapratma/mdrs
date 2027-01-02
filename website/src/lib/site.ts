@@ -2,12 +2,12 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-import type { NavLink } from '@farhnkrnapratma/docs-ui';
+import type { NavLink } from '@docvelte/docvelte/ui';
 
 export const siteName = 'Mdrs';
 export const siteUrl = 'https://mdrs.fkp.my.id';
 export const repositoryUrl = 'https://github.com/farhnkrnapratma/mdrs';
-export const packageName = '@mdrs/core';
+export const packageName = '@mdrs/mdrs';
 
 export const headerLinks: NavLink[] = [
     { href: '/docs/usage', label: 'Docs' },

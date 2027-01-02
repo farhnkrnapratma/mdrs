@@ -1,6 +1,6 @@
 ---
 title: Usage
-description: Render MDRS in Node.js, Bun and the browser with the @mdrs/core package.
+description: Render MDRS in Node.js, Bun and the browser with the @mdrs/mdrs package.
 section: Guide
 order: 1
 ---
@@ -24,7 +24,7 @@ import {
   prepareMarkdownPage,
   renderMarkdown,
   renderMarkdownWithFetcher,
-} from "@mdrs/core";
+} from "@mdrs/mdrs";
 
 const html = renderMarkdown("# Hello\n\nA **rich** document.");
 
@@ -54,16 +54,16 @@ await renderMarkdownWithFetcher(
 
 ## Browsers
 
-Bundlers pick the WebAssembly build through the package's `browser` export, which loads the module before your code runs. To load it on demand, import from `@mdrs/core/lazy` and call `load()` first:
+Bundlers pick the WebAssembly build through the package's `browser` export, which loads the module before your code runs. To load it on demand, import from `@mdrs/mdrs/lazy` and call `load()` first:
 
 ```ts
-import { load, renderMarkdown } from "@mdrs/core/lazy";
+import { load, renderMarkdown } from "@mdrs/mdrs/lazy";
 
 await load(); // or load(source): a URL, a Response, the bytes or a compiled WebAssembly.Module
 renderMarkdown("# Hello");
 ```
 
-The module file itself is exported as `@mdrs/core/wasm`, for runtimes such as Cloudflare Workers that need to import it as a module.
+The module file itself is exported as `@mdrs/mdrs/wasm`, for runtimes such as Cloudflare Workers that need to import it as a module.
 
 ## Rust
 
