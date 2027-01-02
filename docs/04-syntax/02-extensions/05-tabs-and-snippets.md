@@ -26,10 +26,10 @@ A minimal shell is sent and the page is built in the browser.
 
 ```html
 <div class="mdrs-tabs">
-    <div
-        class="mdrs-tabs-header"
-        role="tablist">
-        <div class="mdrs-tabs-nav">
+    <div class="mdrs-tabs-header">
+        <div
+            class="mdrs-tabs-nav"
+            role="tablist">
             <button
                 type="button"
                 role="tab"
@@ -83,7 +83,7 @@ npm install katex
 
 - The header bar carries the copy button and the options menu (download, wrap, line numbers, clean mode) of [code blocks](07-code-blocks.md). They act on the code in the active tab.
 - Each panel shows a small `filename · language` badge when the code block has `filename="…"`, otherwise just the language.
-- A snippets group renders as `div.mdrs-snippets` with `mdrs-snippets-header`, `mdrs-snippets-nav`, `mdrs-snippets-actions` and `mdrs-snippets-body`; the key is stored in `data-mdrs-tab-key`.
+- A snippets group renders as `div.mdrs-snippets` with `mdrs-snippets-header`, `mdrs-snippets-nav` (the `tablist`), `mdrs-snippets-actions` and `mdrs-snippets-body`; the key is stored in `data-mdrs-tab-key`. The actions sit beside the tab list, not inside it.
 - `key` is optional. All `:::snippets` groups on a page that share a `key` stay in sync: picking "npm" in one switches every other group with a tab labeled "npm". The selection lasts until the page is reloaded.
 
 ````mdrs
