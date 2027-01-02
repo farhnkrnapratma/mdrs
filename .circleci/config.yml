@@ -542,6 +542,12 @@ jobs:
       - run:
           name: Create the GitHub release
           command: |
+            api=https://api.github.com/repos/farhnkrnapratma/mdrs/releases
+            # A rerun of the tag finds the release it already made.
+            if curl -fsS -o /dev/null -H "Authorization: Bearer $GITHUB_TOKEN" "$api/tags/$CIRCLE_TAG"; then
+              echo "The release for $CIRCLE_TAG already exists"
+              exit 0
+            fi
             prerelease=false
             case "$CIRCLE_TAG" in *-*) prerelease=true ;; esac
             jq -n --arg tag "$CIRCLE_TAG" --rawfile body notes.md --argjson pre "$prerelease" \
@@ -551,7 +557,7 @@ jobs:
                 -H "Accept: application/vnd.github+json" \
                 -H "X-GitHub-Api-Version: 2022-11-28" \
                 --data @- \
-                "https://api.github.com/repos/farhnkrnapratma/mdrs/releases" > /dev/null
+                "$api" > /dev/null
 
   publish:
     executor: rust
@@ -677,10 +683,10 @@ jobs:
               rm -rf server && mkdir server
               cp "../../artifacts/cli-$rust/mdrs-language-server$exe" "server/"
               chmod +x "server/mdrs-language-server$exe"
-              bunx vsce package --no-dependencies $pre --target "$vs" -o "../../artifacts/extensions/mdrs-vscode-$version-$vs.vsix"
+              bunx vsce package --no-dependencies --skip-license $pre --target "$vs" -o "../../artifacts/extensions/mdrs-vscode-$version-$vs.vsix"
             done
             rm -rf server
-            bunx vsce package --no-dependencies $pre -o "../../artifacts/extensions/mdrs-vscode-$version-universal.vsix"
+            bunx vsce package --no-dependencies --skip-license $pre -o "../../artifacts/extensions/mdrs-vscode-$version-universal.vsix"
       - run:
           name: Package the Zed extension source
           command: |
