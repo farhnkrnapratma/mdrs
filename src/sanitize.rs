@@ -285,17 +285,16 @@ pub(crate) fn decode_entities(value: &str) -> Cow<'_, str> {
     }
     let mut out = String::with_capacity(value.len());
     let mut rest = value;
-    while let Some(amp) = rest.find('&') {
-        out.push_str(&rest[..amp]);
-        rest = &rest[amp..];
-        match decode_entity(rest) {
-            Some((ch, used)) => {
+    while let Some((before, after)) = rest.split_once('&') {
+        out.push_str(before);
+        match decode_entity(after) {
+            Some((ch, tail)) => {
                 out.push(ch);
-                rest = &rest[used..];
+                rest = tail;
             }
             None => {
                 out.push('&');
-                rest = &rest[1..];
+                rest = after;
             }
         }
     }
@@ -303,11 +302,10 @@ pub(crate) fn decode_entities(value: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-fn decode_entity(text: &str) -> Option<(char, usize)> {
-    let body = &text[1..];
-    let semi = body.find(';')?;
-    let name = &body[..semi];
-    let used = semi + 2;
+/// The character a `&name;` reference stands for, given the text after `&`, with the text
+/// after its `;`.
+fn decode_entity(body: &str) -> Option<(char, &str)> {
+    let (name, used) = body.split_once(';')?;
     let code = if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
         (1..=6)
             .contains(&hex.len())
@@ -351,9 +349,10 @@ fn push_attr(out: &mut String, name: &str, value: &str) {
         .char_indices()
         .find(|&(_, ch)| matches!(ch, '&' | '<' | '>' | '"' | '\''))
     {
-        out.push_str(&rest[..at]);
+        let (text, tail) = rest.split_at_checked(at).unwrap_or((rest, ""));
+        out.push_str(text);
         push_escaped(out, ch);
-        rest = &rest[at + 1..];
+        rest = tail.get(1..).unwrap_or_default();
     }
     out.push_str(rest);
     out.push('"');
@@ -489,8 +488,9 @@ fn style_declaration_allowed(part: &str) -> bool {
 fn local_references_only(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
     lower.match_indices("url(").all(|(start, _)| {
-        lower[start + 4..]
-            .split_once(')')
+        lower
+            .get(start + 4..)
+            .and_then(|tail| tail.split_once(')'))
             .and_then(|(target, _)| target.strip_prefix('#'))
             .is_some_and(id_allowed)
     })
@@ -631,23 +631,21 @@ fn parse_attrs(source: &str) -> Vec<(&str, Option<&str>)> {
     let mut attrs = Vec::new();
     let mut rest = source;
     loop {
-        let Some(start) = rest.find(is_name_char) else {
+        rest = rest.trim_start_matches(|ch| !is_name_char(ch));
+        if rest.is_empty() {
             return attrs;
-        };
-        rest = &rest[start..];
+        }
         let name_end = rest.find(|ch| !is_name_char(ch)).unwrap_or(rest.len());
-        let name = &rest[..name_end];
-        rest = &rest[name_end..];
+        let (name, tail) = rest.split_at_checked(name_end).unwrap_or((rest, ""));
+        rest = tail;
         let after_space = rest.trim_start();
         let mut value = None;
         if let Some(after_eq) = after_space.strip_prefix('=') {
             let after_eq = after_eq.trim_start();
             let quoted = |quote: char| {
-                after_eq.strip_prefix(quote).and_then(|inner| {
-                    inner
-                        .find(quote)
-                        .map(|end| (&inner[..end], &inner[end + 1..]))
-                })
+                after_eq
+                    .strip_prefix(quote)
+                    .and_then(|inner| inner.split_once(quote))
             };
             if let Some((inner, tail)) = quoted('"').or_else(|| quoted('\'')) {
                 value = Some(inner);
@@ -656,8 +654,9 @@ fn parse_attrs(source: &str) -> Vec<(&str, Option<&str>)> {
                 let end = after_eq
                     .find(|ch: char| ch.is_whitespace() || "\"'=<>`".contains(ch))
                     .unwrap_or(after_eq.len());
-                value = Some(&after_eq[..end]);
-                rest = &after_eq[end..];
+                let (unquoted, tail) = after_eq.split_at_checked(end).unwrap_or((after_eq, ""));
+                value = Some(unquoted);
+                rest = tail;
             }
         }
         attrs.push((name, value));
@@ -769,12 +768,10 @@ fn match_close_tag(text: &str) -> Option<(String, usize)> {
     if len == 0 {
         return None;
     }
-    let after = body[len..].trim_start();
+    let (name, after) = body.split_at_checked(len)?;
+    let after = after.trim_start();
     after.strip_prefix('>')?;
-    Some((
-        body[..len].to_ascii_lowercase(),
-        text.len() - after.len() + 1,
-    ))
+    Some((name.to_ascii_lowercase(), text.len() - after.len() + 1))
 }
 
 fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
@@ -783,8 +780,8 @@ fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
     if len == 0 {
         return None;
     }
-    let name = body[..len].to_ascii_lowercase();
-    let mut rest = &body[len..];
+    let (name, mut rest) = body.split_at_checked(len)?;
+    let name = name.to_ascii_lowercase();
     let attrs_start = rest;
     loop {
         let trimmed = rest.trim_start();
@@ -794,7 +791,7 @@ fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
         let name_end = trimmed
             .find(|ch| !is_name_char(ch))
             .unwrap_or(trimmed.len());
-        let mut after = &trimmed[name_end..];
+        let mut after = trimmed.get(name_end..)?;
         let spaced = after.trim_start();
         if let Some(after_eq) = spaced.strip_prefix('=') {
             let after_eq = after_eq.trim_start();
@@ -803,8 +800,7 @@ fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
                 .next()
                 .filter(|ch| *ch == '"' || *ch == '\'')
             {
-                let end = after_eq[1..].find(quote)?;
-                after = &after_eq[end + 2..];
+                after = after_eq.get(1..)?.split_once(quote)?.1;
             } else {
                 let end = after_eq
                     .find(|ch: char| ch.is_whitespace() || "\"'=<>`".contains(ch))
@@ -812,12 +808,12 @@ fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
                 if end == 0 {
                     return None;
                 }
-                after = &after_eq[end..];
+                after = after_eq.get(end..)?;
             }
         }
         rest = after;
     }
-    let attrs = attrs_start[..attrs_start.len() - rest.len()].to_owned();
+    let attrs = attrs_start.strip_suffix(rest)?.to_owned();
     let rest = rest.trim_start();
     let (self_closing, rest) = match rest.strip_prefix('/') {
         Some(tail) => (true, tail),
@@ -829,12 +825,15 @@ fn match_open_tag(text: &str) -> Option<(String, String, bool, usize)> {
 }
 
 fn skip_element(html: &str, index: usize, tag: &str) -> usize {
-    let lower = html[index..].to_ascii_lowercase();
+    let lower = html.get(index..).unwrap_or_default().to_ascii_lowercase();
     let needle = format!("</{tag}");
     let mut from = 0;
-    while let Some(found) = lower[from..].find(&needle) {
+    while let Some(found) = lower.get(from..).and_then(|tail| tail.find(&needle)) {
         let start = from + found;
-        let after = lower[start + needle.len()..].trim_start();
+        let after = lower
+            .get(start + needle.len()..)
+            .unwrap_or_default()
+            .trim_start();
         if after.starts_with('>') {
             return index + lower.len() - after.len() + 1;
         }
@@ -873,20 +872,22 @@ pub(crate) fn sanitize_html(html: &str) -> String {
     let mut counts: HashMap<String, usize> = HashMap::new();
     let mut index = 0;
     while index < html.len() {
-        let Some(lt) = html[index..].find('<').map(|offset| index + offset) else {
-            out.push_str(&html[index..]);
+        // `index` always sits on a character boundary, so `get` never falls back.
+        let tail = html.get(index..).unwrap_or_default();
+        let Some(lt) = tail.find('<') else {
+            out.push_str(tail);
             break;
         };
-        out.push_str(&html[index..lt]);
-        index = lt;
-        let rest = &html[index..];
+        let (text, rest) = tail.split_at_checked(lt).unwrap_or((tail, ""));
+        out.push_str(text);
+        index += lt;
         if let Some(comment) = rest.strip_prefix("<!--") {
             index = comment
                 .find("-->")
                 .map_or(html.len(), |end| index + 4 + end + 3);
             continue;
         }
-        if rest[1..].starts_with(['!', '?']) {
+        if rest.starts_with("<!") || rest.starts_with("<?") {
             index = rest.find('>').map_or(html.len(), |end| index + end + 1);
             continue;
         }
@@ -961,7 +962,7 @@ pub(crate) fn escape_attr(value: &str) -> String {
     let mut output = String::with_capacity(value.len());
     for (index, ch) in value.char_indices() {
         match ch {
-            '&' if is_entity_reference(&value[index + 1..]) => output.push('&'),
+            '&' if value.get(index + 1..).is_some_and(is_entity_reference) => output.push('&'),
             _ => push_escaped(&mut output, ch),
         }
     }
@@ -973,7 +974,7 @@ fn is_entity_reference(after: &str) -> bool {
     let len = name
         .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
         .unwrap_or(name.len());
-    len > 0 && name[len..].starts_with(';')
+    len > 0 && name.get(len..).is_some_and(|tail| tail.starts_with(';'))
 }
 
 fn push_escaped(output: &mut String, ch: char) {
@@ -1221,6 +1222,78 @@ mod tests {
             ),
         ] {
             assert_eq!(sanitize_html(input), expected, "{input}");
+        }
+    }
+    // Emoji, CJK and combining marks around every place the sanitizer slices its input:
+    // text runs, tags, comments, attributes, entities, `url(…)` and truncated markup.
+    #[test]
+    fn keeps_multibyte_characters_whole() {
+        let html: &[(&str, &str)] = &[
+            ("", ""),
+            ("中文 < 👍 <b>e\u{301}</b>", "中文 &lt; 👍 <b>e\u{301}</b>"),
+            (
+                "<div title=\"中👍\" data-x=e\u{301}>文</div>",
+                "<div title=\"中👍\">文</div>",
+            ),
+            (
+                "<p title='中文'>x</p><p title=中文>y</p>",
+                "<p title=\"中文\">x</p><p title=\"中文\">y</p>",
+            ),
+            ("<!-- 注释 👍 -->中<!doctype 文><?xml 👍?>末", "中末"),
+            (
+                "<script>中文 </SCRIPT ></script>👍<style>👍</style >中",
+                "👍中",
+            ),
+            (
+                "<span>中</span 文>👍</span>",
+                "<span>中&lt;/span 文>👍</span>",
+            ),
+            (
+                "<svg><rect fill=\"url(#mdrs-中)\" stroke=\"url(#evil👍)\"/></svg>",
+                "<svg><rect/></svg>",
+            ),
+            (
+                "<a title=\"&中; &amp;文 &#x1F44D; &👍\">x</a>",
+                "<a title=\"&amp;中; &amp;文 👍 &amp;👍\">x</a>",
+            ),
+            (
+                "<a href=\"ja&#118;ascript:中\">x</a><a href=\"https://例え.jp/👍\">y</a>",
+                "<a>x</a><a href=\"https://例え.jp/👍\">y</a>",
+            ),
+            (
+                "<b title=\"中&\">x</b><div 中文=x>y</div>",
+                "<b title=\"中&amp;\">x</b><div>y</div>",
+            ),
+            ("<div title=\"中", "&lt;div title=\"中"),
+            ("<中", "&lt;中"),
+            ("</中", "&lt;/中"),
+            ("<a b=", "&lt;a b="),
+            ("<a b='👍", "&lt;a b='👍"),
+            ("👍<", "👍&lt;"),
+            ("<!--👍", ""),
+            ("<!👍", ""),
+            ("<script>👍", ""),
+        ];
+        for (input, expected) in html {
+            assert_eq!(sanitize_html(input), *expected, "{input:?}");
+        }
+        let text: &[(&str, &str, &str)] = &[
+            ("", "", ""),
+            ("&", "&amp;", "&"),
+            (
+                "中&amp;文&👍;&#x4E2D;&e\u{301}&",
+                "中&amp;文&amp;👍;&#x4E2D;&amp;e\u{301}&amp;",
+                "中&文&👍;中&e\u{301}&",
+            ),
+            (
+                "&中;&#20013;&#x;&#;&;👍&amp",
+                "&amp;中;&#20013;&#x;&amp;#;&amp;;👍&amp;amp",
+                "&中;中&#x;&#;&;👍&amp",
+            ),
+        ];
+        for (input, attr, decoded) in text {
+            assert_eq!(escape_attr(input), *attr, "{input:?}");
+            assert_eq!(decode_entities(input), *decoded, "{input:?}");
         }
     }
 }
