@@ -586,9 +586,13 @@ jobs:
           name: Publish to npm
           command: |
             echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
+            # A rerun skips packages that are already on npm (a publish can fail half way, e.g. npm 409).
+            published() { npm view "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" version >/dev/null 2>&1; }
             case "$CIRCLE_TAG" in *-*) export npm_config_tag=alpha ;; esac
-            bunx napi pre-publish -t npm --no-gh-release
-            npm publish --ignore-scripts --access public
+            if ! published; then
+              bunx napi pre-publish -t npm --no-gh-release
+              npm publish --ignore-scripts --access public
+            fi
             npm dist-tag add "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" latest
       - run:
           name: Publish @mdrs/mcp
@@ -597,7 +601,9 @@ jobs:
             cd mcp
             bun run build
             cp ../LICENSE-MIT ../LICENSE-APACHE .
-            npm publish --ignore-scripts --access public
+            # A rerun skips packages that are already on npm (a publish can fail half way, e.g. npm 409).
+            published() { npm view "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" version >/dev/null 2>&1; }
+            published || npm publish --ignore-scripts --access public
             npm dist-tag add "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" latest
       - run:
           name: Publish @mdrs/lsp and its platform packages
@@ -608,8 +614,10 @@ jobs:
             bun scripts/package.ts ../artifacts
             bun run build
             cp ../LICENSE-MIT ../LICENSE-APACHE .
+            # A rerun skips packages that are already on npm (a publish can fail half way, e.g. npm 409).
+            published() { npm view "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" version >/dev/null 2>&1; }
             for package in npm/* .; do
-              (cd "$package" && npm publish --ignore-scripts --access public &&
+              (cd "$package" && { published || npm publish --ignore-scripts --access public; } &&
                 npm dist-tag add "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" latest)
             done
       # Language server binaries and SHA256SUMS, to attach to the GitHub release
