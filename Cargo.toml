@@ -1,6 +1,6 @@
 [package]
 name = "mdrs"
-version = "0.1.0-alpha.20270104.1"
+version = "0.1.0-alpha.20270102.1"
 authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
 edition = "2024"
 description = "Renderer for MDRS (Markdown Rich Syntax), a superset of Markdown with callouts, tabs, math, diagrams and variables"
@@ -42,7 +42,7 @@ katex-rs = "0.4.0"
 lsp-server = { version = "0.10.0", optional = true }
 napi = { version = "3", optional = true }
 napi-derive = { version = "3", optional = true }
-pelers = "0.1.0-alpha.5"
+pelers = "0.1.0-alpha.20270102.1"
 pulldown-cmark = "0.13.6"
 regex = "1.13.2"
 rustc-hash = "2.1"
