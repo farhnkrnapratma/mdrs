@@ -1,0 +1,11 @@
+**
+!dist/extension.cjs
+!server/**
+!syntaxes/**
+!language-configuration.json
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE-MIT
+!LICENSE-APACHE
+!icon.png

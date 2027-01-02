@@ -1,0 +1,258 @@
+[
+  {
+    "source": ":::math\nx<y &amp; z\n:::",
+    "markdown": "\nMATH_BLOCK_0\n",
+    "sources": [
+      {
+        "key": "MATH_BLOCK_0",
+        "source": "x<y & z",
+        "display": true
+      }
+    ]
+  },
+  {
+    "source": ":::MATH  \n\\frac{1}{2}\r\n:::\r",
+    "markdown": "\nMATH_BLOCK_0\n",
+    "sources": [
+      {
+        "key": "MATH_BLOCK_0",
+        "source": "\\frac{1}{2}",
+        "display": true
+      }
+    ]
+  },
+  {
+    "source": ":::math\n:::",
+    "markdown": ":::math\n:::",
+    "sources": []
+  },
+  {
+    "source": ":::math\nno close",
+    "markdown": ":::math\nno close",
+    "sources": []
+  },
+  {
+    "source": "> :::math\n> a\n>b\n> :::",
+    "markdown": ">\n> MATH_BLOCK_0\n>",
+    "sources": [
+      {
+        "key": "MATH_BLOCK_0",
+        "source": "a\nb",
+        "display": true
+      }
+    ]
+  },
+  {
+    "source": "  :::math\n    indented\n  :::",
+    "markdown": "\n  MATH_BLOCK_0\n",
+    "sources": [
+      {
+        "key": "MATH_BLOCK_0",
+        "source": "indented",
+        "display": true
+      }
+    ]
+  },
+  {
+    "source": "    :::math\n    code\n    :::",
+    "markdown": "    :::math\n    code\n    :::",
+    "sources": []
+  },
+  {
+    "source": "```\n:::math\nx\n:::\n```",
+    "markdown": "```\n:::math\nx\n:::\n```",
+    "sources": []
+  },
+  {
+    "source": ":::math\n`code`\n:::\n:::math\ny\n:::",
+    "markdown": "\nMATH_BLOCK_0\n\n\nMATH_BLOCK_1\n",
+    "sources": [
+      {
+        "key": "MATH_BLOCK_0",
+        "source": "`code`",
+        "display": true
+      },
+      {
+        "key": "MATH_BLOCK_1",
+        "source": "y",
+        "display": true
+      }
+    ]
+  },
+  {
+    "source": "a $$x$$ b $$ y z $$ c",
+    "markdown": "a MATH_INLINE_0 b MATH_INLINE_1 c",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "x",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_1",
+        "source": "y z",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "\\$$x$$ and $$x$$1 and $$x$$",
+    "markdown": "\\$$xMATH_INLINE_0x$$1 and MATH_INLINE_1",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "and",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_1",
+        "source": "x",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$ $$ and $$$$ and $$ x$$ and $$x $$",
+    "markdown": "$$ MATH_INLINE_0MATH_INLINE_1 xMATH_INLINE_2x $$",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "and",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_1",
+        "source": "and",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_2",
+        "source": "and",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$a$b$$ and $$a\\$$ and $$a\\b$$",
+    "markdown": "MATH_INLINE_0 and $$a\\$$ and MATH_INLINE_1",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "a$b",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_1",
+        "source": "a\\b",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$ a $ b $$ and $$  spaced  $$",
+    "markdown": "MATH_INLINE_0 and MATH_INLINE_1",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "a $ b",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_1",
+        "source": "spaced",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$x\ny$$ and $$ x\n y $$",
+    "markdown": "$$x\nyMATH_INLINE_0 x\n y $$",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "and",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "`$$x$$` and ``$$y$$`` $$z$$",
+    "markdown": "`$$x$$` and ``$$y$$`` MATH_INLINE_0",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "z",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$a$$$$b$$",
+    "markdown": "MATH_INLINE_0$b$$",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "a$",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$ a$$b $$",
+    "markdown": "$$ a$$b $$",
+    "sources": []
+  },
+  {
+    "source": "$$ a $$1 $$ c $$",
+    "markdown": "$$ a $$1 MATH_INLINE_0",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "c",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "tail $$",
+    "markdown": "tail $$",
+    "sources": []
+  },
+  {
+    "source": "$$é$$ and $$ ü $$",
+    "markdown": "MATH_INLINE_0 and MATH_INLINE_1",
+    "sources": [
+      {
+        "key": "MATH_INLINE_0",
+        "source": "é",
+        "display": false
+      },
+      {
+        "key": "MATH_INLINE_1",
+        "source": "ü",
+        "display": false
+      }
+    ]
+  },
+  {
+    "source": "$$ a\nb $$",
+    "markdown": "$$ a\nb $$",
+    "sources": []
+  },
+  {
+    "source": "$$ abc",
+    "markdown": "$$ abc",
+    "sources": []
+  },
+  {
+    "source": "> :::math\nlazy\n> :::",
+    "markdown": ">\n> MATH_BLOCK_0\n>",
+    "sources": [
+      {
+        "key": "MATH_BLOCK_0",
+        "source": "lazy",
+        "display": true
+      }
+    ]
+  }
+]

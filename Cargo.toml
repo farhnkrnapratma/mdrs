@@ -1,0 +1,87 @@
+[package]
+name = "mdrs"
+version = "0.1.0-alpha.20270104.1"
+authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
+edition = "2024"
+description = "Renderer for MDRS (Markdown Rich Syntax), a superset of Markdown with callouts, tabs, math, diagrams and variables"
+readme = "README.md"
+documentation = "https://docs.rs/mdrs"
+repository = "https://github.com/farhnkrnapratma/mdrs"
+license = "MIT OR Apache-2.0"
+keywords = ["markdown", "commonmark", "parser", "directives"]
+categories = ["parser-implementations", "text-processing"]
+include = [
+  "/build.rs",
+  "/src/**/*.rs",
+  "/src/icons/*.txt",
+  "/LICENSES/*.txt",
+  "/README.md",
+  "/LICENSE-MIT",
+  "/LICENSE-APACHE",
+]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "mdrs-language-server"
+path = "src/bin/mdrs-language-server/main.rs"
+required-features = ["lsp"]
+
+[[test]]
+name = "language_server"
+required-features = ["lsp"]
+
+[[bench]]
+name = "render"
+harness = false
+
+[dependencies]
+crossbeam-channel = { version = "0.5", optional = true }
+katex-rs = "0.4.0"
+lsp-server = { version = "0.10.0", optional = true }
+napi = { version = "3", optional = true }
+napi-derive = { version = "3", optional = true }
+pelers = "0.1.0-alpha.5"
+pulldown-cmark = "0.13.6"
+regex = "1.13.2"
+rustc-hash = "2.1"
+serde = { version = "1.0.229", features = ["derive"], optional = true }
+serde-wasm-bindgen = { version = "0.6.5", optional = true }
+serde_json = { version = "1.0.145", features = ["preserve_order"] }
+url = "2.5.8"
+wasm-bindgen = { version = "0.2.130", optional = true }
+yaml-rust2 = { version = "0.13.2", default-features = false }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+html5ever = "0.40.1"
+
+[features]
+default = []
+napi = ["dep:napi", "dep:napi-derive", "dep:napi-build"]
+# `wasm-sanitize` builds the small browser module with only the sanitizer exports.
+wasm-sanitize = ["dep:wasm-bindgen"]
+wasm = ["wasm-sanitize", "dep:serde", "dep:serde-wasm-bindgen"]
+# `language` adds the editor analysis behind `mdrs-language-server` and `@mdrs/mdrs/language`.
+language = ["dep:serde"]
+# `lsp` builds the `mdrs-language-server` binary.
+lsp = ["language", "dep:lsp-server", "dep:crossbeam-channel"]
+# `wasm-language` builds the small browser module with only the language exports.
+wasm-language = ["language", "dep:wasm-bindgen"]
+
+[build-dependencies]
+napi-build = { version = "2", optional = true }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[workspace]
+members = ["."]
+
+[workspace.lints.clippy]
+format_push_string = "warn"
+
+[lints]
+workspace = true

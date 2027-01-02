@@ -1,0 +1,847 @@
+version: 2.1
+
+# Set release-builds to true on a manual pipeline run (CircleCI UI "Trigger Pipeline", or the API)
+# to build every release target on a branch without publishing; CI is skipped on that run.
+parameters:
+  release-builds:
+    type: boolean
+    default: false
+  # Set azure-whoami to true on a manual run to print the Azure DevOps profile id of the
+  # vscode-publish identity, the id to add as a Contributor of the Marketplace publisher.
+  azure-whoami:
+    type: boolean
+    default: false
+
+orbs:
+  win: circleci/windows@5.1.1
+
+executors:
+  rust:
+    docker:
+      - image: cimg/rust:1.99.1-node
+    resource_class: medium
+
+commands:
+  setup-bun:
+    steps:
+      - run:
+          name: Install bun
+          command: |
+            curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"
+            ln -sf "$HOME/.bun/bin/bun" "$HOME/.bun/bin/bunx"
+            echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
+  setup-deny:
+    steps:
+      - run:
+          name: Install cargo-deny
+          command: |
+            curl -fsSL https://github.com/EmbarkStudios/cargo-deny/releases/download/0.20.2/cargo-deny-0.20.2-x86_64-unknown-linux-musl.tar.gz \
+              | tar -xz --strip-components=1 -C "$HOME/.cargo/bin" --wildcards '*/cargo-deny'
+  setup-trufflehog:
+    steps:
+      - run:
+          name: Install trufflehog
+          command: |
+            base=https://github.com/trufflesecurity/trufflehog/releases/download/v3.99.8
+            curl -fsSL -o "$HOME/trufflehog.tar.gz" "$base/trufflehog_3.99.8_linux_amd64.tar.gz"
+            curl -fsSL -o "$HOME/trufflehog.sums" "$base/trufflehog_3.99.8_checksums.txt"
+            (cd "$HOME" && grep ' trufflehog_3.99.8_linux_amd64.tar.gz$' trufflehog.sums | awk '{print $1"  trufflehog.tar.gz"}' | sha256sum -c -)
+            mkdir -p "$HOME/.local/bin"
+            tar -xzf "$HOME/trufflehog.tar.gz" -C "$HOME/.local/bin" trufflehog
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+  setup-wasm-tools:
+    steps:
+      - run:
+          name: Install wasm-bindgen and wasm-opt
+          command: |
+            mkdir -p "$HOME/.local/bin"
+            cd "$HOME"
+            curl -fsSL -o wasm-bindgen.tar.gz https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+            curl -fsSL -o binaryen.tar.gz https://github.com/WebAssembly/binaryen/releases/download/version_130/binaryen-version_130-x86_64-linux.tar.gz
+            printf '%s\n' \
+              "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wasm-bindgen.tar.gz" \
+              "0a18362361ad05465118cd8eeb72edaeec89de6894bc283576ef4e07aa3babcc  binaryen.tar.gz" \
+              | sha256sum -c -
+            tar -xzf wasm-bindgen.tar.gz --strip-components=1 -C .local/bin wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen
+            tar -xzf binaryen.tar.gz --strip-components=2 -C .local/bin binaryen-version_130/bin/wasm-opt
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+  azure-login:
+    steps:
+      - run:
+          name: Sign in to Microsoft Entra ID with the job's OIDC token
+          command: |
+            az login --service-principal --allow-no-subscriptions --output none \
+              --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+              --federated-token "$(circleci run oidc get --v1 --aud api://AzureADTokenExchange)"
+  # Ends the job early unless the kernel, the proofs or the extraction script changed, so the
+  # proof jobs cost nothing on other pushes. Compares with the merge-base with develop, or with the
+  # previous commit on develop itself.
+  skip-unless-proofs-changed:
+    steps:
+      - run:
+          name: Skip unless the kernel or the proofs changed
+          command: |
+            base=$(git merge-base HEAD origin/develop)
+            if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD~1; fi
+            if git diff --quiet "$base" HEAD -- src/kernel proofs scripts/extract-proofs.ts; then
+              circleci-agent step halt
+            fi
+  skip-unless-website-changed:
+    steps:
+      - run:
+          name: Skip unless the website changed
+          command: |
+            base=$(git merge-base HEAD origin/develop)
+            if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD~1; fi
+            if git diff --quiet "$base" HEAD -- :/website; then
+              circleci-agent step halt
+            fi
+  restore-cargo:
+    parameters:
+      scope:
+        type: string
+    steps:
+      - restore_cache:
+          keys:
+            - cargo-v1-<< parameters.scope >>-{{ checksum "Cargo.lock" }}
+            - cargo-v1-<< parameters.scope >>-
+  save-cargo:
+    parameters:
+      scope:
+        type: string
+    steps:
+      - save_cache:
+          key: cargo-v1-<< parameters.scope >>-{{ checksum "Cargo.lock" }}
+          paths:
+            - ~/.cargo/registry
+            - ~/.cargo/git
+            - target
+
+jobs:
+  reuse:
+    docker:
+      - image: cimg/python:3.12
+    resource_class: small
+    steps:
+      - checkout
+      - run: pip install --quiet reuse==6.3.0
+      - run: reuse lint
+
+  lint:
+    executor: rust
+    steps:
+      - checkout
+      - restore-cargo:
+          scope: lint
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - setup-deny
+      - run: cargo deny check
+      - save-cargo:
+          scope: lint
+
+  test:
+    executor: rust
+    steps:
+      - checkout
+      - restore-cargo:
+          scope: test
+      - setup-bun
+      - run: bun install --frozen-lockfile
+      - run: rustup target add wasm32-unknown-unknown
+      # test:native checks the wasm target with --offline, so fetch every dependency first
+      - run: cargo fetch --locked
+      - run: bun run test:native
+      - run:
+          name: Check that the committed loader matches the build
+          command: git diff --exit-code -- index.native.js index.native.d.ts
+      - run: bun test scripts/
+      - setup-wasm-tools
+      - run: bun run build:wasm
+      - run: bun run test:wasm
+      - run:
+          name: Test the @mdrs/lsp launcher
+          command: cd cli && bun install --frozen-lockfile && bun run test
+      - save-cargo:
+          scope: test
+
+  coverage:
+    executor: rust
+    steps:
+      - checkout
+      - restore-cargo:
+          scope: coverage
+      - run:
+          name: Install cargo-llvm-cov
+          command: |
+            rustup component add llvm-tools-preview
+            curl -fsSL https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.1/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz \
+              | tar -xz -C "$HOME/.cargo/bin"
+      - run: cargo llvm-cov --locked --features lsp --lcov --output-path target/lcov.info --fail-under-lines 99.999 --fail-under-functions 99.999
+      - run:
+          name: Upload coverage to Codecov
+          command: |
+            if [ -z "${CODECOV_TOKEN:-}" ]; then echo "CODECOV_TOKEN is not set; skipping the upload."; exit 0; fi
+            curl -fsSL -o codecov https://cli.codecov.io/v11.3.2/linux/codecov
+            echo "8e1bfb71661378530f6ea21e82b414095899e565cbb4cf555c613064be17b973  codecov" | sha256sum -c -
+            chmod +x codecov
+            ./codecov upload-process --fail-on-error --disable-search --git-service github \
+              --slug farhnkrnapratma/mdrs --file target/lcov.info
+      - save-cargo:
+          scope: coverage
+
+  website-check:
+    docker:
+      - image: cimg/node:24.22
+    resource_class: medium
+    working_directory: ~/project/website
+    steps:
+      - checkout:
+          path: ~/project
+      - skip-unless-website-changed
+      - setup-bun
+      - restore_cache:
+          keys:
+            - website-bun-v1-{{ checksum "bun.lock" }}
+            - website-bun-v1-
+      - run: bun install --frozen-lockfile
+      - save_cache:
+          key: website-bun-v1-{{ checksum "bun.lock" }}
+          paths:
+            - ~/.bun/install/cache
+      - run: bunx biome ci
+      - run: bun run typecheck
+      - run: bun run coverage
+      - run: bun audit --audit-level=high
+
+  website-deploy:
+    docker:
+      - image: cimg/node:24.22
+    resource_class: small
+    working_directory: ~/project/website
+    steps:
+      - checkout:
+          path: ~/project
+      - run:
+          name: Skip unless the website changed in this commit
+          command: |
+            if git diff --quiet HEAD~1 HEAD -- :/website; then
+              circleci-agent step halt
+            fi
+      - setup-bun
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run:
+          name: Deploy to Cloudflare Workers
+          command: npx -y cf@1.3.0 deploy dist
+
+  website-e2e:
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.66.1-noble
+    resource_class: large
+    working_directory: ~/project/website
+    steps:
+      - checkout:
+          path: ~/project
+      - skip-unless-website-changed
+      - run: apt-get update -qq && apt-get install -y -qq unzip
+      - setup-bun
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run test:e2e
+      - store_test_results:
+          path: test-results
+
+  secrets:
+    docker:
+      - image: cimg/python:3.12
+    resource_class: small
+    steps:
+      - setup-trufflehog
+      # CircleCI checks out a blobless clone, so trufflehog scans a full clone instead
+      - run:
+          name: Scan history
+          command: |
+            git clone --quiet "https://github.com/farhnkrnapratma/mdrs.git" "$HOME/scan"
+            trufflehog git "file://$HOME/scan" --results=verified --fail --no-update
+
+  commitlint:
+    docker:
+      - image: cimg/node:24.22
+    resource_class: small
+    steps:
+      - checkout
+      - setup-bun
+      - run: bun install --frozen-lockfile
+      - run:
+          name: Lint commit messages
+          command: |
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch --unshallow; fi
+            git fetch --quiet origin main:refs/remotes/origin/main
+            if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
+              bunx --bun --no-install commitlint --last
+            else
+              bunx --bun --no-install commitlint --from "$(git merge-base origin/main HEAD)" --to HEAD
+            fi
+
+  # Drafts the next CHANGELOG.md section with git-cliff and fails when cliff.toml's header drifted
+  # from the top of CHANGELOG.md. Not a required check.
+  changelog:
+    docker:
+      - image: cimg/base:current
+    resource_class: small
+    steps:
+      - checkout
+      - run:
+          name: Install git-cliff 2.14.2
+          command: |
+            f=git-cliff-2.14.2-x86_64-unknown-linux-musl.tar.gz
+            curl -fsSLO "https://github.com/orhun/git-cliff/releases/download/v2.14.2/$f"
+            echo "95b0c55ab3e351ca7c0285fbbde8f1e8c42906466a173e6884f5c7ca814523bda44cbd4ab26b0aa28cace4c02c5ee6b553e9742bd9d7df47a73b9ef58ea429a9  $f" | sha512sum -c -
+            mkdir -p ~/bin && tar -xzf "$f" -C ~/bin --strip-components=1 --wildcards '*/git-cliff'
+      - run:
+          name: Check cliff.toml against CHANGELOG.md and draft the next section
+          command: |
+            git fetch --force --tags origin
+            cp CHANGELOG.md /tmp/CHANGELOG.md
+            ~/bin/git-cliff --unreleased --tag v99.0.0 --prepend /tmp/CHANGELOG.md
+            # A header that drifted from cliff.toml is not removed, so it would appear twice.
+            test "$(awk '/^# Changelog$/ {n++} END {print n+0}' /tmp/CHANGELOG.md)" = 1
+            ~/bin/git-cliff --unreleased --strip all -o changelog-preview.md
+            cat changelog-preview.md
+      - store_artifacts:
+          path: changelog-preview.md
+
+  # The Lean proofs about src/kernel (proofs/README.md). Mathlib comes prebuilt from its cache, and
+  # the toolchain and the compressed Mathlib files are kept in the CircleCI cache.
+  proofs:
+    executor: rust
+    # Building the Aeneas Lean library runs out of memory on medium.
+    resource_class: large
+    steps:
+      - checkout
+      - skip-unless-proofs-changed
+      - restore_cache:
+          keys:
+            - lean-v1-{{ checksum "proofs/lean-toolchain" }}-{{ checksum "proofs/lake-manifest.json" }}
+      - run:
+          name: Install elan
+          command: |
+            if [ ! -x "$HOME/.elan/bin/elan" ]; then
+              curl -fsSL -o /tmp/elan.tar.gz https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+              tar -xzf /tmp/elan.tar.gz -C /tmp
+              /tmp/elan-init -y --default-toolchain none
+            fi
+            echo 'export PATH="$HOME/.elan/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: Download Mathlib
+          working_directory: proofs
+          command: lake exe cache get
+      # Restored after `lake exe cache get` has cloned the packages, so lake finds the built
+      # library inside the checked-out Aeneas package and skips rebuilding it.
+      - restore_cache:
+          keys:
+            - lean-aeneas-v1-{{ checksum "proofs/lake-manifest.json" }}
+      - run:
+          name: Build the proofs
+          working_directory: proofs
+          command: lake build
+      - save_cache:
+          key: lean-aeneas-v1-{{ checksum "proofs/lake-manifest.json" }}
+          paths:
+            - proofs/.lake/packages/aeneas/backends/lean/.lake
+      - run:
+          name: Check for sorry and unexpected axioms
+          working_directory: proofs
+          command: |
+            if git grep -nwE 'sorry|admit' -- Mdrs Mdrs.lean; then exit 1; fi
+            lake env lean Axioms.lean | diff - axioms.expected
+      - save_cache:
+          key: lean-v1-{{ checksum "proofs/lean-toolchain" }}-{{ checksum "proofs/lake-manifest.json" }}
+          paths:
+            - ~/.elan
+            - ~/.cache/mathlib
+
+  # Regenerates the Lean translation of src/kernel with the pinned Charon and Aeneas and fails if it
+  # differs from the committed files. Skipped unless the kernel or the proofs changed. The tools
+  # have no binary cache and their closure is about 12 GB, so each run builds them (about 40
+  # minutes) instead of caching them.
+  proofs-extract:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: large
+    environment:
+      AENEAS: github:aeneasverif/aeneas/e70d34ee2348bcac07f69e6ae5b0c874781d2965
+    steps:
+      - checkout
+      - skip-unless-proofs-changed
+      - run:
+          name: Install Nix
+          command: |
+            printf 'experimental-features = nix-command flakes\n' > /tmp/nix.conf
+            curl -fsSL https://releases.nixos.org/nix/nix-2.36.1/install | sh -s -- --daemon --yes --nix-extra-conf-file /tmp/nix.conf
+            echo '. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' >> "$BASH_ENV"
+      - run:
+          name: Build Charon and Aeneas
+          no_output_timeout: 60m
+          command: |
+            nix build -o "$HOME/tools/charon" "$AENEAS#charon"
+            nix build -o "$HOME/tools/aeneas" "$AENEAS#aeneas"
+      - run:
+          name: Regenerate and compare
+          command: |
+            export PATH="$HOME/tools/charon/bin:$HOME/tools/aeneas/bin:$PATH"
+            nix shell nixpkgs#nodejs_24 --command node scripts/extract-proofs.ts
+            git diff --exit-code -- proofs/Mdrs
+
+  # The builds below run on version tags (then publish) or on a manual run with release-builds set.
+  build-linux:
+    parameters:
+      target:
+        type: string
+      binding:
+        type: boolean
+        default: true
+    executor: rust
+    steps:
+      - checkout
+      - restore-cargo:
+          scope: release-<< parameters.target >>
+      - setup-bun
+      - run: bun install --frozen-lockfile
+      - run: rustup target add << parameters.target >>
+      - run:
+          name: Install zig and cargo-zigbuild
+          command: |
+            # shortcut: only x86_64-unknown-linux-gnu builds natively, the other linux targets cross-compile with zig
+            if [ "<< parameters.target >>" != "x86_64-unknown-linux-gnu" ]; then
+              curl -fsSL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz | tar -xJ -C "$HOME"
+              echo 'export PATH="$HOME/zig-x86_64-linux-0.17.1:$PATH"' >> "$BASH_ENV"
+              cargo install cargo-zigbuild --locked --version 0.24.1
+            fi
+      - when:
+          condition: << parameters.binding >>
+          steps:
+            - run:
+                name: Build binding
+                command: |
+                  if [ "<< parameters.target >>" = "x86_64-unknown-linux-gnu" ]; then
+                    bun run build:release --target << parameters.target >>
+                  else
+                    bun run build:release --target << parameters.target >> -x
+                  fi
+            - run: mkdir -p artifacts/bindings-<< parameters.target >> && mv *.node artifacts/bindings-<< parameters.target >>/
+      - run:
+          name: Build the language server
+          command: |
+            # @mdrs/lsp ships static musl binaries, which also run on glibc systems
+            case "<< parameters.target >>" in
+              x86_64-unknown-linux-musl | aarch64-unknown-linux-musl)
+                cargo zigbuild --release --locked -p mdrs --features lsp --bin mdrs-language-server --target << parameters.target >>
+                mkdir -p artifacts/cli-<< parameters.target >>
+                mv target/<< parameters.target >>/release/mdrs-language-server artifacts/cli-<< parameters.target >>/
+                ;;
+            esac
+      - persist_to_workspace:
+          root: .
+          paths:
+            - artifacts
+      - save-cargo:
+          scope: release-<< parameters.target >>
+
+  # Apple silicon is the only macOS hardware CircleCI offers, so x86_64-apple-darwin is cross-compiled here.
+  build-macos:
+    macos:
+      xcode: 26.6
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Install rust and bun
+          command: |
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+            curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"
+            ln -sf "$HOME/.bun/bin/bun" "$HOME/.bun/bin/bunx"
+            echo 'export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
+      - run: bun install --frozen-lockfile
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run:
+          name: Build bindings
+          command: |
+            for target in x86_64-apple-darwin aarch64-apple-darwin; do
+              bun run build:release --target "$target"
+              mkdir -p "artifacts/bindings-$target"
+              mv *.node "artifacts/bindings-$target/"
+              cargo build --release --locked -p mdrs --features lsp --bin mdrs-language-server --target "$target"
+              mkdir -p "artifacts/cli-$target"
+              mv "target/$target/release/mdrs-language-server" "artifacts/cli-$target/"
+            done
+      - persist_to_workspace:
+          root: .
+          paths:
+            - artifacts
+
+  build-windows:
+    parameters:
+      targets:
+        type: string
+        default: "'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc'"
+    executor: win/default
+    steps:
+      - checkout
+      - run:
+          name: Install rust and bun
+          command: |
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile rustup-init.exe
+            ./rustup-init.exe -y --profile minimal
+            npm install --global bun@1.4.5
+      - run:
+          name: Build bindings
+          command: |
+            $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+            bun install --frozen-lockfile
+            foreach ($target in << parameters.targets >>) {
+              rustup target add $target
+              bun run build:release --target $target
+              New-Item -ItemType Directory -Force "artifacts/bindings-$target" | Out-Null
+              Move-Item *.node "artifacts/bindings-$target/"
+              if ($target -ne 'i686-pc-windows-msvc') {
+                cargo build --release --locked -p mdrs --features lsp --bin mdrs-language-server --target $target
+                New-Item -ItemType Directory -Force "artifacts/cli-$target" | Out-Null
+                Move-Item "target/$target/release/mdrs-language-server.exe" "artifacts/cli-$target/"
+              }
+            }
+      - persist_to_workspace:
+          root: .
+          paths:
+            - artifacts
+
+  release-gate:
+    executor: rust
+    resource_class: small
+    steps:
+      - checkout
+      - setup-bun
+      - run: gpg --version
+      - run:
+          name: Fetch every release tag
+          command: git fetch --quiet --force --tags origin
+      - run:
+          name: Check the tag against the release standard
+          command: bun scripts/release-gate.ts "$CIRCLE_TAG" --notes notes.md
+      - persist_to_workspace:
+          root: .
+          paths: [notes.md]
+
+  github-release:
+    executor: rust
+    resource_class: small
+    steps:
+      - attach_workspace:
+          at: .
+      - run:
+          name: Create the GitHub release
+          command: |
+            prerelease=false
+            case "$CIRCLE_TAG" in *-*) prerelease=true ;; esac
+            jq -n --arg tag "$CIRCLE_TAG" --rawfile body notes.md --argjson pre "$prerelease" \
+              '{tag_name: $tag, name: $tag, body: $body, prerelease: $pre}' |
+              curl -fsS -X POST \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                --data @- \
+                "https://api.github.com/repos/$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME/releases" > /dev/null
+
+  publish:
+    executor: rust
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
+      - setup-bun
+      - run: bun install --frozen-lockfile
+      - run:
+          name: Check the tag matches every package and crate version
+          command: |
+            versions="package.json=$(node -p "require('./package.json').version")"
+            versions="$versions mcp/package.json=$(node -p "require('./mcp/package.json').version")"
+            versions="$versions mcp/@mdrs/mdrs=$(node -p "require('./mcp/package.json').dependencies['@mdrs/mdrs']")"
+            for toml in Cargo.toml; do
+              versions="$versions $toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$toml" | head -1)"
+            done
+            for entry in $versions; do
+              if [ "v${entry#*=}" != "$CIRCLE_TAG" ]; then
+                echo "${entry%%=*} is ${entry#*=}, the tag is $CIRCLE_TAG"
+                exit 1
+              fi
+            done
+      - run: bunx napi create-npm-dirs
+      - run: bunx napi artifacts --output-dir artifacts
+      - setup-wasm-tools
+      - run: rustup target add wasm32-unknown-unknown
+      - run: bun run build:wasm
+      - run: bun run build:ts
+      - run:
+          name: Publish to npm
+          command: |
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
+            case "$CIRCLE_TAG" in *-*) export npm_config_tag=alpha ;; esac
+            bunx napi pre-publish -t npm --no-gh-release
+            npm publish --ignore-scripts --access public
+            npm dist-tag add "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" latest
+      - run:
+          name: Publish @mdrs/mcp
+          command: |
+            case "$CIRCLE_TAG" in *-*) export npm_config_tag=alpha ;; esac
+            cd mcp
+            bun run build
+            cp ../LICENSE-MIT ../LICENSE-APACHE .
+            npm publish --ignore-scripts --access public
+            npm dist-tag add "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" latest
+      - run:
+          name: Publish @mdrs/lsp and its platform packages
+          command: |
+            case "$CIRCLE_TAG" in *-*) export npm_config_tag=alpha ;; esac
+            cd cli
+            bun install --frozen-lockfile
+            bun scripts/package.ts ../artifacts
+            bun run build
+            cp ../LICENSE-MIT ../LICENSE-APACHE .
+            for package in npm/* .; do
+              (cd "$package" && npm publish --ignore-scripts --access public &&
+                npm dist-tag add "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" latest)
+            done
+      # Language server binaries and SHA256SUMS, to attach to the GitHub release
+      - store_artifacts:
+          path: artifacts/release
+          destination: language-server
+
+  extensions:
+    executor: rust
+    steps:
+      - checkout
+      - setup-bun
+      - run: bun extensions/version.ts --check
+      - run: bun test extensions/version.test.ts
+      - run:
+          name: VS Code extension
+          command: |
+            cd extensions/vscode
+            bun install --frozen-lockfile
+            bun run check
+            bun run test
+            bun run build
+      - run:
+          name: Zed extension
+          command: |
+            cd extensions/zed
+            rustup target add wasm32-wasip2
+            cargo fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            cargo test --locked
+            cargo build --locked --release --target wasm32-wasip2
+
+  # Platform VSIX files (with the server bundled), a universal VSIX (downloads the server) and the
+  # Zed extension source, for the GitHub release; then the Marketplace and Open VSX.
+  extensions-release:
+    executor: rust
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
+      - setup-bun
+      - run:
+          name: Package the VS Code extension
+          command: |
+            cd extensions/vscode
+            bun install --frozen-lockfile
+            bun run build
+            cp ../../LICENSE-MIT ../../LICENSE-APACHE .
+            version=$(node -p "require('./package.json').mdrsServerVersion")
+            case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
+            mkdir -p ../../artifacts/extensions
+            for pair in linux-x64:x86_64-unknown-linux-musl linux-arm64:aarch64-unknown-linux-musl \
+                        alpine-x64:x86_64-unknown-linux-musl alpine-arm64:aarch64-unknown-linux-musl \
+                        darwin-x64:x86_64-apple-darwin darwin-arm64:aarch64-apple-darwin \
+                        win32-x64:x86_64-pc-windows-msvc win32-arm64:aarch64-pc-windows-msvc; do
+              vs=${pair%%:*}; rust=${pair#*:}; exe=; case "$rust" in *windows*) exe=.exe ;; esac
+              rm -rf server && mkdir server
+              cp "../../artifacts/cli-$rust/mdrs-language-server$exe" "server/"
+              chmod +x "server/mdrs-language-server$exe"
+              bunx vsce package --no-dependencies $pre --target "$vs" -o "../../artifacts/extensions/mdrs-vscode-$version-$vs.vsix"
+            done
+            rm -rf server
+            bunx vsce package --no-dependencies $pre -o "../../artifacts/extensions/mdrs-vscode-$version-universal.vsix"
+      - run:
+          name: Package the Zed extension source
+          command: |
+            version=$(cat extensions/zed/src/server_version.txt)
+            tar -czf "artifacts/extensions/mdrs-zed-$version.tar.gz" -C extensions zed
+            (cd artifacts/extensions && sha256sum *.vsix *.tar.gz > SHA256SUMS)
+      - store_artifacts:
+          path: artifacts/extensions
+          destination: extensions
+      - persist_to_workspace:
+          root: .
+          paths:
+            - artifacts/extensions
+
+  # Publishes with the vscode-publish identity (Entra ID workload identity federation): no
+  # Marketplace token is stored, since global Azure DevOps PATs are retired on 2027-01-27.
+  extensions-publish:
+    docker:
+      - image: cimg/azure:2026.11.1
+    resource_class: small
+    steps:
+      - attach_workspace:
+          at: .
+      - setup-bun
+      - azure-login
+      - run:
+          name: Publish to the VS Code Marketplace
+          command: |
+            case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
+            for vsix in artifacts/extensions/mdrs-vscode-*.vsix; do
+              bunx --bun @vscode/vsce@4.1.1 publish $pre --azure-credential --packagePath "$vsix"
+            done
+      - run:
+          name: Publish to Open VSX
+          command: |
+            if [ -z "${OVSX_PAT:-}" ]; then
+              echo "OVSX_PAT is not set in the vscode-publish context: skipping Open VSX" >&2
+              exit 0
+            fi
+            case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
+            for vsix in artifacts/extensions/mdrs-vscode-*.vsix; do
+              bunx --bun ovsx@1.5.0 publish $pre --packagePath "$vsix" --pat "$OVSX_PAT"
+            done
+
+  azure-whoami:
+    docker:
+      - image: cimg/azure:2026.11.1
+    resource_class: small
+    steps:
+      - azure-login
+      - run:
+          name: Azure DevOps profile id of the publishing identity
+          command: |
+            az rest --resource 499b84ac-1321-427f-aa17-267ca6975798 \
+              --url https://app.vssps.visualstudio.com/_apis/profile/profiles/me --query id --output tsv
+
+workflows:
+  ci:
+    when:
+      and:
+        - not: << pipeline.parameters.release-builds >>
+        - not: << pipeline.parameters.azure-whoami >>
+    jobs:
+      - reuse
+      - lint
+      - test
+      - coverage:
+          context: codecov
+      - secrets
+      - commitlint
+      - changelog
+      - extensions
+      - proofs
+      - proofs-extract
+      - website-check
+      - website-e2e
+      - website-deploy:
+          context: website-deploy
+          requires: [website-check, website-e2e]
+          filters:
+            branches:
+              only: main
+
+  release:
+    jobs:
+      - release-gate:
+          filters: &release-builds
+            tags:
+              only: /^v.*/
+            branches:
+              ignore: /.*/
+      - build-linux:
+          name: build-<< matrix.target >>
+          matrix:
+            parameters:
+              target:
+                - x86_64-unknown-linux-gnu
+                - aarch64-unknown-linux-gnu
+          filters: *release-builds
+      # The musl builds only make the static language server binaries for @mdrs/lsp; no musl addon is published.
+      - build-linux:
+          name: build-<< matrix.target >>
+          binding: false
+          matrix:
+            parameters:
+              target:
+                - x86_64-unknown-linux-musl
+                - aarch64-unknown-linux-musl
+          filters: *release-builds
+      - build-macos:
+          filters: *release-builds
+      - build-windows:
+          filters: *release-builds
+      - publish:
+          context: npm-publish
+          requires:
+            - release-gate
+            - build-x86_64-unknown-linux-gnu
+            - build-aarch64-unknown-linux-gnu
+            - build-x86_64-unknown-linux-musl
+            - build-aarch64-unknown-linux-musl
+            - build-macos
+            - build-windows
+          filters: *release-builds
+      - github-release:
+          context: github-release
+          requires:
+            - publish
+          filters: *release-builds
+      - extensions-release:
+          requires:
+            - publish
+          filters:
+            tags:
+              only: /^v.*/
+            branches:
+              ignore: /.*/
+      - extensions-publish:
+          context: vscode-publish
+          requires:
+            - extensions-release
+          filters:
+            tags:
+              only: /^v.*/
+            branches:
+              ignore: /.*/
+
+  release-builds:
+    when: << pipeline.parameters.release-builds >>
+    jobs:
+      - build-linux:
+          name: build-<< matrix.target >>
+          matrix:
+            parameters:
+              target:
+                - x86_64-unknown-linux-gnu
+                - aarch64-unknown-linux-gnu
+                - x86_64-unknown-linux-musl
+                - aarch64-unknown-linux-musl
+                - armv7-unknown-linux-gnueabihf
+                - powerpc64le-unknown-linux-gnu
+                - s390x-unknown-linux-gnu
+                - riscv64gc-unknown-linux-gnu
+      - build-macos
+      - build-windows:
+          targets: "'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc', 'i686-pc-windows-msvc'"
+
+  azure-whoami:
+    when: << pipeline.parameters.azure-whoami >>
+    jobs:
+      - azure-whoami:
+          context: vscode-publish

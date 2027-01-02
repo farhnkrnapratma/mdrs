@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "mdrs.interpolation.injection",
+  "injectionSelector": "L:source.mdrs -markup.fenced_code -markup.inline.raw -markup.raw -comment",
+  "patterns": [{ "include": "#interpolation" }],
+  "repository": {
+    "interpolation": {
+      "match": "(\\$\\{)\\s*(?:(if|elif|else|endif)\\b)?([^}\\n]*)(\\})",
+      "name": "meta.interpolation.mdrs",
+      "captures": {
+        "1": { "name": "punctuation.section.interpolation.begin.mdrs" },
+        "2": { "name": "keyword.control.conditional.mdrs" },
+        "3": {
+          "patterns": [
+            { "match": "'[^']*'|\"[^\"]*\"", "name": "string.quoted.mdrs" },
+            { "match": "\\b\\d+(\\.\\d+)?\\b", "name": "constant.numeric.mdrs" },
+            { "match": "\\b(true|false|null|and|or|not)\\b", "name": "constant.language.mdrs" },
+            { "match": "[A-Za-z_][\\w]*", "name": "variable.other.mdrs" }
+          ]
+        },
+        "4": { "name": "punctuation.section.interpolation.end.mdrs" }
+      }
+    }
+  }
+}
