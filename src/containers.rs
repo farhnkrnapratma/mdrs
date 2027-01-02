@@ -321,7 +321,7 @@ fn render_tabs(frame: &Frame, icons: &[String]) -> String {
     };
     let hljs = if snippets { " hljs" } else { "" };
     format!(
-        "<div class=\"{block}\"{key_attr}>\n  <div class=\"{block}-header{hljs}\" role=\"tablist\">\n    <div class=\"{block}-nav\">\n      {buttons}\n    </div>{actions}\n  </div>\n  <div class=\"{block}-body\">\n    {panels}\n  </div>\n</div>"
+        "<div class=\"{block}\"{key_attr}>\n  <div class=\"{block}-header{hljs}\">\n    <div class=\"{block}-nav\" role=\"tablist\">\n      {buttons}\n    </div>{actions}\n  </div>\n  <div class=\"{block}-body\">\n    {panels}\n  </div>\n</div>"
     )
 }
 
@@ -630,6 +630,29 @@ mod tests {
             let source = case["source"].as_str().expect("source");
             let expected = format!("{}\n", case["markdown"].as_str().expect("markdown"));
             assert_eq!(parse(source), expected, "{source:?}");
+        }
+    }
+
+    #[test]
+    fn tablist_holds_only_the_tabs() {
+        for name in ["tabs", "snippets"] {
+            let html = parse(&format!(
+                ":::{name}\n::tab label=\"a\"\n```sh\na\n```\n::\n::tab label=\"b\"\n```sh\nb\n```\n::\n:::\n"
+            ));
+            assert_eq!(html.matches("role=\"tablist\"").count(), 1, "{html}");
+            let header = html.find("-header").expect("header");
+            let header_tag = &html[header..header + html[header..].find('>').expect("tag")];
+            assert!(!header_tag.contains("role="), "{header_tag}");
+            let list = html.find("role=\"tablist\">").expect("tablist");
+            let (nav_tag, rest) = html[..list].rsplit_once('<').expect("nav tag");
+            assert!(
+                rest.starts_with(&format!("div class=\"mdrs-{name}-nav\" ")),
+                "{nav_tag}{rest}"
+            );
+            let inside = &html[list..list + html[list..].find("</div>").expect("end")];
+            assert_eq!(inside.matches("<button").count(), 2, "{inside}");
+            assert_eq!(inside.matches("role=\"tab\"").count(), 2, "{inside}");
+            assert!(!inside.contains("actions"), "{inside}");
         }
     }
 }

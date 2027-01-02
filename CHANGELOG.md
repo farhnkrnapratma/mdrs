@@ -4,6 +4,10 @@ All notable changes to MDRS are recorded here: the `mdrs` crate, `@mdrs/mdrs`, `
 
 ## [Unreleased]
 
+### Fixed
+
+- `:::tabs` and `:::snippets` put `role="tablist"` on the tab bar (`mdrs-tabs-nav`, `mdrs-snippets-nav`) instead of the header, so the copy and options buttons of a snippets group are no longer inside the tab list, which accessibility checkers reported. `RENDER_VERSION` is now 11; re-render stored HTML.
+
 ## [0.1.0-alpha.20270102.2] - 2027-01-02
 
 ### Changed

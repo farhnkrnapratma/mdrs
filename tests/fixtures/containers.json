@@ -89,7 +89,7 @@
   },
   {
     "source": ":::tabs\n::tab label=\"A\"\na\n::\n::tab label=\"B\" icon=\"\"\nb\n:::",
-    "markdown": "\n<div class=\"mdrs-tabs\">\n  <div class=\"mdrs-tabs-header\" role=\"tablist\">\n    <div class=\"mdrs-tabs-nav\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"A\" aria-selected=\"true\">A</button><button type=\"button\" role=\"tab\" class=\"mdrs-tab\" data-mdrs-tab-label=\"B\" aria-selected=\"false\">B</button>\n    </div>\n  </div>\n  <div class=\"mdrs-tabs-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\na\n\n</div><div role=\"tabpanel\" class=\"mdrs-tab-panel\" hidden>\n\nb\n\n</div>\n  </div>\n</div>\n"
+    "markdown": "\n<div class=\"mdrs-tabs\">\n  <div class=\"mdrs-tabs-header\">\n    <div class=\"mdrs-tabs-nav\" role=\"tablist\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"A\" aria-selected=\"true\">A</button><button type=\"button\" role=\"tab\" class=\"mdrs-tab\" data-mdrs-tab-label=\"B\" aria-selected=\"false\">B</button>\n    </div>\n  </div>\n  <div class=\"mdrs-tabs-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\na\n\n</div><div role=\"tabpanel\" class=\"mdrs-tab-panel\" hidden>\n\nb\n\n</div>\n  </div>\n</div>\n"
   },
   {
     "source": ":::tabs\n:::",
@@ -105,7 +105,7 @@
   },
   {
     "source": ":::tabs\nbefore\n::tab label=\"A\"\na\n:::",
-    "markdown": "\n<div class=\"mdrs-tabs\">\n  <div class=\"mdrs-tabs-header\" role=\"tablist\">\n    <div class=\"mdrs-tabs-nav\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"A\" aria-selected=\"true\">A</button>\n    </div>\n  </div>\n  <div class=\"mdrs-tabs-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\na\n\n</div>\n  </div>\n</div>\n"
+    "markdown": "\n<div class=\"mdrs-tabs\">\n  <div class=\"mdrs-tabs-header\">\n    <div class=\"mdrs-tabs-nav\" role=\"tablist\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"A\" aria-selected=\"true\">A</button>\n    </div>\n  </div>\n  <div class=\"mdrs-tabs-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\na\n\n</div>\n  </div>\n</div>\n"
   },
   {
     "source": ":::tabs\n::tab label=\"A\"\na",
@@ -117,11 +117,11 @@
   },
   {
     "source": ":::snippets key=\"pm\"\n::tab label=\"bun\"\n```sh\nbun i\n```\n::TAB label=\"npm\"\nnpm\n:::",
-    "markdown": "\n<div class=\"mdrs-snippets\" data-mdrs-tab-key=\"pm\">\n  <div class=\"mdrs-snippets-header hljs\" role=\"tablist\">\n    <div class=\"mdrs-snippets-nav\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"bun\" aria-selected=\"true\">bun</button><button type=\"button\" role=\"tab\" class=\"mdrs-tab\" data-mdrs-tab-label=\"npm\" aria-selected=\"false\">npm</button>\n    </div>\n    <div class=\"mdrs-snippets-actions\"></div>\n  </div>\n  <div class=\"mdrs-snippets-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\n```sh\nbun i\n```\n\n</div><div role=\"tabpanel\" class=\"mdrs-tab-panel\" hidden>\n\nnpm\n\n</div>\n  </div>\n</div>\n"
+    "markdown": "\n<div class=\"mdrs-snippets\" data-mdrs-tab-key=\"pm\">\n  <div class=\"mdrs-snippets-header hljs\">\n    <div class=\"mdrs-snippets-nav\" role=\"tablist\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"bun\" aria-selected=\"true\">bun</button><button type=\"button\" role=\"tab\" class=\"mdrs-tab\" data-mdrs-tab-label=\"npm\" aria-selected=\"false\">npm</button>\n    </div>\n    <div class=\"mdrs-snippets-actions\"></div>\n  </div>\n  <div class=\"mdrs-snippets-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\n```sh\nbun i\n```\n\n</div><div role=\"tabpanel\" class=\"mdrs-tab-panel\" hidden>\n\nnpm\n\n</div>\n  </div>\n</div>\n"
   },
   {
     "source": ":::snippets\n::tab label=\"x\"\ny\n:::",
-    "markdown": "\n<div class=\"mdrs-snippets\">\n  <div class=\"mdrs-snippets-header hljs\" role=\"tablist\">\n    <div class=\"mdrs-snippets-nav\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"x\" aria-selected=\"true\">x</button>\n    </div>\n    <div class=\"mdrs-snippets-actions\"></div>\n  </div>\n  <div class=\"mdrs-snippets-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\ny\n\n</div>\n  </div>\n</div>\n"
+    "markdown": "\n<div class=\"mdrs-snippets\">\n  <div class=\"mdrs-snippets-header hljs\">\n    <div class=\"mdrs-snippets-nav\" role=\"tablist\">\n      <button type=\"button\" role=\"tab\" class=\"mdrs-tab mdrs-is-active\" data-mdrs-tab-label=\"x\" aria-selected=\"true\">x</button>\n    </div>\n    <div class=\"mdrs-snippets-actions\"></div>\n  </div>\n  <div class=\"mdrs-snippets-body\">\n    <div role=\"tabpanel\" class=\"mdrs-tab-panel\">\n\ny\n\n</div>\n  </div>\n</div>\n"
   },
   {
     "source": ":::tabs\n> ::tab label=\"A\"\n:::",
