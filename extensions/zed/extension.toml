@@ -3,7 +3,7 @@ name = "MDRS"
 description = "MDRS (Markdown Rich Syntax) support: diagnostics, completion, hover, outline and go to definition from mdrs-language-server."
 version = "0.1.101"
 schema_version = 1
-authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
+authors = ["Farhan Kurnia Pratama <contact@fkp.my.id>"]
 repository = "https://github.com/farhnkrnapratma/mdrs"
 
 [language_servers.mdrs-language-server]

@@ -28,7 +28,7 @@ After a version bump, run `bun extensions/version.ts`. CI fails while the extens
 On a `v*` tag, CircleCI (`extensions-release`, after `publish`):
 
 1. Packages one `.vsix` per platform with the server inside, plus a universal `.vsix` that downloads it.
-2. Packs the Zed extension source and writes `SHA256SUMS`. All of these are job artifacts to attach to the GitHub release.
+2. Packs the Zed extension source and writes `SHA256SUMS-extensions`. `github-release` attaches them to the GitHub release, with the language server binaries and their `SHA256SUMS`.
 3. `extensions-publish` publishes every `.vsix` to the Marketplace and Open VSX, as a pre-release for `-alpha`/`-beta`/`-rc` tags.
 
 The Marketplace accepts no token from CircleCI: global Azure DevOps PATs are retired on 2027-01-27. The job signs in to Microsoft Entra ID instead, with the app registration `mdrs-vsce-publish` (`AZURE_CLIENT_ID` and `AZURE_TENANT_ID` in the `vscode-publish` context). Its federated credential trusts CircleCI OIDC tokens of this project:
