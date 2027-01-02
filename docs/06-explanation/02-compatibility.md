@@ -23,7 +23,7 @@ The native addon and the WebAssembly module are built from the same Rust code an
 
 ## Versions
 
-MDRS follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) and is still before 1.0, in pre-releases such as `0.1.0-alpha.20270102.1`. So:
+MDRS follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) and is still before 1.0, in pre-releases such as `0.1.0-alpha.20270102.2`. So:
 
 - a new release can change syntax or output, and breaking changes are listed in the [changelog](https://github.com/farhnkrnapratma/mdrs/blob/main/CHANGELOG.md);
 - `RENDER_VERSION` tells stored renders apart ([Storing rendered HTML](../02-guides/04-storing-rendered-html.md));

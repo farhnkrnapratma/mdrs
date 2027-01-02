@@ -1,6 +1,6 @@
 [package]
 name = "zed-mdrs"
-version = "0.1.101"
+version = "0.1.102"
 edition = "2024"
 publish = false
 license = "MIT OR Apache-2.0"
@@ -9,6 +9,14 @@ description = "Zed extension for MDRS: starts mdrs-language-server"
 [lib]
 crate-type = ["cdylib"]
 path = "src/lib.rs"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
 
 [dependencies]
 sha2 = "0.11.3"

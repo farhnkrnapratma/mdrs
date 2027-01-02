@@ -457,45 +457,54 @@ fn render_embed(attrs: &Attrs) -> String {
 }
 
 struct Parser {
+    root: Frame,
+    /// The open containers, innermost last; the root frame is not on it.
     stack: Vec<Frame>,
     icons: Vec<String>,
 }
 
+/// The source lines of a frame that closes without rendering, prefixed as it was written.
+fn literal_lines(mut frame: Frame) -> Vec<String> {
+    let mut lines = vec![std::mem::take(&mut frame.open_line)];
+    lines.append(&mut frame.lines);
+    for tab in &mut frame.tabs {
+        lines.push(std::mem::take(&mut tab.open_line));
+        lines.append(&mut tab.lines);
+    }
+    apply_frame_prefix(lines, &frame)
+}
+
 impl Parser {
     fn top(&mut self) -> &mut Frame {
-        self.stack.last_mut().expect("root frame")
+        self.stack.last_mut().unwrap_or(&mut self.root)
     }
 
     fn close_frame(&mut self) {
-        let frame = self.stack.pop().expect("frame");
-        let mut lines = vec![String::new()];
-        lines.extend(
-            render_container(&frame, &self.icons)
-                .split('\n')
-                .map(str::to_owned),
-        );
-        lines.push(String::new());
-        let lines = apply_frame_prefix(lines, &frame);
-        self.top().target().extend(lines);
+        if let Some(frame) = self.stack.pop() {
+            let mut lines = vec![String::new()];
+            lines.extend(
+                render_container(&frame, &self.icons)
+                    .split('\n')
+                    .map(str::to_owned),
+            );
+            lines.push(String::new());
+            let lines = apply_frame_prefix(lines, &frame);
+            self.top().target().extend(lines);
+        }
     }
 
     fn close_literal(&mut self) {
-        let mut frame = self.stack.pop().expect("frame");
-        let mut lines = vec![std::mem::take(&mut frame.open_line)];
-        lines.append(&mut frame.lines);
-        for tab in &mut frame.tabs {
-            lines.push(std::mem::take(&mut tab.open_line));
-            lines.append(&mut tab.lines);
+        if let Some(frame) = self.stack.pop() {
+            let lines = literal_lines(frame);
+            self.top().target().extend(lines);
         }
-        let lines = apply_frame_prefix(lines, &frame);
-        self.top().target().extend(lines);
     }
 
     fn resolve_line<'a>(&mut self, raw: &'a str) -> &'a str {
         loop {
             let mut line = raw;
             let mut broken = None;
-            for (depth, frame) in self.stack.iter().enumerate().skip(1) {
+            for (depth, frame) in self.stack.iter().enumerate() {
                 match strip_frame_prefix(line, frame) {
                     Some(next) => line = next,
                     None => {
@@ -520,14 +529,15 @@ pub(crate) fn parse(markdown: &str) -> String {
     let text = protect_inline_code(&text, &mut store);
     let attr_source = |value: &str| parse_attrs(&Store::strip_tokens(&store.restore(value)));
     let mut parser = Parser {
-        stack: vec![Frame::new(String::new(), Vec::new(), String::new(), 0, 0)],
+        root: Frame::new(String::new(), Vec::new(), String::new(), 0, 0),
+        stack: Vec::new(),
         icons: crate::icons::declared(markdown),
     };
     for raw in text.split('\n') {
         let line = parser.resolve_line(raw);
         let bare = line.strip_suffix('\r').unwrap_or(line);
         let (quote, indent, rest) = split_line_prefix(bare);
-        let depth = parser.stack.len();
+        let depth = parser.stack.len() + 1;
         let current = parser.top();
         if quote == 0 && is_tab_container(&current.name) {
             let open = tab_open(rest);
@@ -573,11 +583,10 @@ pub(crate) fn parse(markdown: &str) -> String {
         }
         current.target().push(line.to_owned());
     }
-    while parser.stack.len() > 1 {
+    while !parser.stack.is_empty() {
         parser.close_literal();
     }
-    let root = parser.stack.pop().expect("root frame");
-    let mut output = store.restore(&root.lines.join("\n"));
+    let mut output = store.restore(&parser.root.lines.join("\n"));
     output.push('\n');
     output
 }

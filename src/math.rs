@@ -224,6 +224,10 @@ pub(crate) fn extract(markdown: &str) -> (String, Vec<MathSource>) {
     (code.restore(&replaced), sources)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a constant pattern; the math error tests compile it"
+)]
 fn katex_js_message(message: &str) -> String {
     static MODE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     MODE.get_or_init(|| {

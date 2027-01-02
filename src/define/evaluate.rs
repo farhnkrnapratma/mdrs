@@ -40,7 +40,9 @@ fn parse_json_path(path: &str) -> Result<Vec<JsonSegment>, String> {
         if let Some(inner) = bracket {
             let digits = inner.len() - inner.trim_start_matches(|c: char| c.is_ascii_digit()).len();
             if digits > 0 && inner[digits..].starts_with(']') {
-                segments.push(JsonSegment::Index(inner[..digits].parse().expect("digits")));
+                segments.push(JsonSegment::Index(
+                    inner[..digits].parse().unwrap_or(f64::NAN),
+                ));
                 rest = &inner[digits + 1..];
                 continue;
             }

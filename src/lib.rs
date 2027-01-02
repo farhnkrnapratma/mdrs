@@ -20,12 +20,15 @@ mod markdown;
 mod math;
 mod placeholders;
 mod references;
+// Ratchet: modules free of indexing panics; the last area moves this to the workspace lints.
+#[deny(clippy::indexing_slicing, clippy::string_slice)]
 mod sanitize;
 mod steps;
 
 #[cfg(any(feature = "napi", feature = "wasm"))]
 mod bindings;
 #[cfg(feature = "wasm-sanitize")]
+#[deny(clippy::indexing_slicing, clippy::string_slice)]
 mod sanitize_bindings;
 
 #[cfg(test)]
@@ -33,6 +36,7 @@ mod api_oracle_tests;
 mod headings;
 mod icons;
 mod inline;
+#[deny(clippy::indexing_slicing, clippy::string_slice)]
 mod kernel;
 #[cfg(feature = "language")]
 pub mod language;
@@ -364,6 +368,10 @@ pub fn extract_define_block(markdown: &str) -> DefineBlock {
     DefineBlock { raw, body, errors }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a constant pattern; the define tests compile it"
+)]
 fn calls_get(text: &str) -> bool {
     static GET_CALL: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     GET_CALL

@@ -1,6 +1,6 @@
 # MDRS website
 
-The source of [mdrs.fkp.my.id](https://mdrs.fkp.my.id): the MDRS documentation and a playground that renders MDRS to HTML as you type with the `@mdrs/core` WebAssembly build. Use this page to run the site on your machine, change its pages, test it and deploy it.
+The source of [mdrs.fkp.my.id](https://mdrs.fkp.my.id): the MDRS documentation and a playground that renders MDRS to HTML as you type with the `@mdrs/mdrs` WebAssembly build. Use this page to run the site on your machine, change its pages, test it and deploy it.
 
 The site is a static SvelteKit app built with [docs-kit](https://github.com/farhnkrnapratma/docs-kit) and served by Cloudflare Workers. It is its own Bun project inside this repository: it has its own `package.json` and `bun.lock`, and it is not part of the published package. It has no version of its own; `main` is what runs at mdrs.fkp.my.id.
 

@@ -1,3 +1,7 @@
+#![allow(
+    clippy::expect_used,
+    reason = "a bench and an example may stop on bad input"
+)]
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};

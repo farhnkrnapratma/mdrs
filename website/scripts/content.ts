@@ -5,7 +5,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { prepareMarkdownPage } from '@mdrs/core';
+import { prepareMarkdownPage } from '@mdrs/mdrs';
 
 export interface Page {
     slug: string;
@@ -65,11 +65,11 @@ export function writeSite(root: string, origin: string): Site {
     mkdirSync(generated, { recursive: true });
     writeFileSync(join(generated, 'pages.json'), `${JSON.stringify(site)}\n`);
     const ui = dirname(
-        createRequire(join(root, 'package.json')).resolve('@farhnkrnapratma/docs-ui/package.json')
+        createRequire(join(root, 'package.json')).resolve('@docvelte/docvelte/package.json')
     );
     mkdirSync(join(root, 'static'), { recursive: true });
     for (const script of ['theme-init.js', 'accessibility-init.js']) {
-        copyFileSync(join(ui, 'src/static', script), join(root, 'static', script));
+        copyFileSync(join(ui, 'src/ui/static', script), join(root, 'static', script));
     }
     return site;
 }

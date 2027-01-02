@@ -10,7 +10,8 @@ use wasm_bindgen::prelude::*;
 use crate::language::{self, Analysis, Position};
 
 fn json(value: &impl Serialize) -> String {
-    serde_json::to_string(value).expect("language results serialize")
+    // The result types serialize without fail; `null` only keeps the signature total.
+    serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned())
 }
 
 fn at(line: u32, character: u32) -> Position {

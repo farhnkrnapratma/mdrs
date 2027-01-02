@@ -4,6 +4,13 @@ All notable changes to MDRS are recorded here: the `mdrs` crate, `@mdrs/mdrs`, `
 
 ## [Unreleased]
 
+## [0.1.0-alpha.20270102.2] - 2027-01-02
+
+### Changed
+
+- Library, binary and extension code no longer calls `unwrap`, `expect` or `panic!` outside tests, and Clippy now rejects them. The sanitizer slices untrusted HTML without indexing. Rendered output is unchanged.
+- The `mdrs` crate depends on `pelers` 0.1.0-alpha.20270102.2, which returns errors instead of panicking on inconsistent diagram state. Diagram output is unchanged, apart from the version that an `info` diagram prints.
+
 ## [0.1.0-alpha.20270102.1] - 2027-01-02
 
 The first release of MDRS (Markdown Rich Syntax): a superset of Markdown with rich blocks, math, diagrams and live data, rendered to safe HTML by one Rust renderer.
@@ -18,5 +25,6 @@ The first release of MDRS (Markdown Rich Syntax): a superset of Markdown with ri
 - Assistant support: an agent skill and the MCP server `@mdrs/mcp`.
 - Documentation: getting started, guides, the language server, the syntax reference (which is the specification), the API and option reference, limits, troubleshooting, and notes on security and compatibility.
 
-[Unreleased]: https://github.com/farhnkrnapratma/mdrs/compare/v0.1.0-alpha.20270102.1...develop
+[Unreleased]: https://github.com/farhnkrnapratma/mdrs/compare/v0.1.0-alpha.20270102.2...develop
+[0.1.0-alpha.20270102.2]: https://github.com/farhnkrnapratma/mdrs/compare/v0.1.0-alpha.20270102.1...v0.1.0-alpha.20270102.2
 [0.1.0-alpha.20270102.1]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.20270102.1

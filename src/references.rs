@@ -117,13 +117,12 @@ fn retitle(section: &str) -> String {
     let Some(start) = section.find("<h2") else {
         return section;
     };
-    let Some(close) = section[start..].find("</h2>").map(|at| start + at) else {
+    let ends = section[start..]
+        .find("</h2>")
+        .zip(section[start..].find('>'));
+    let Some((close, tag_end)) = ends.map(|(close, end)| (start + close, start + end)) else {
         return section;
     };
-    let tag_end = start
-        + section[start..]
-            .find('>')
-            .expect("an <h2> tag ends before </h2>");
     let mut attrs = section[start + 3..tag_end].to_owned();
     if let Some(at) = attrs.find(" class=\"")
         && let Some(end) = attrs[at + 8..].find('"')

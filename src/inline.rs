@@ -108,10 +108,11 @@ pub(crate) fn map_inline<'a>(
         if let Some((_, alt, _)) = image.as_mut() {
             match event {
                 Event::End(TagEnd::Image) => {
-                    let (href, alt, title) = image.take().expect("image");
-                    out.push(Event::InlineHtml(CowStr::from(image_html(
-                        &href, &alt, &title,
-                    ))));
+                    if let Some((href, alt, title)) = image.take() {
+                        out.push(Event::InlineHtml(CowStr::from(image_html(
+                            &href, &alt, &title,
+                        ))));
+                    }
                 }
                 Event::Text(text) | Event::Code(text) => alt.push_str(&text),
                 _ => {}
