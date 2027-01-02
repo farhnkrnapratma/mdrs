@@ -677,10 +677,10 @@ jobs:
               rm -rf server && mkdir server
               cp "../../artifacts/cli-$rust/mdrs-language-server$exe" "server/"
               chmod +x "server/mdrs-language-server$exe"
-              bunx vsce package --no-dependencies $pre --target "$vs" -o "../../artifacts/extensions/mdrs-vscode-$version-$vs.vsix"
+              bunx vsce package --no-dependencies --skip-license $pre --target "$vs" -o "../../artifacts/extensions/mdrs-vscode-$version-$vs.vsix"
             done
             rm -rf server
-            bunx vsce package --no-dependencies $pre -o "../../artifacts/extensions/mdrs-vscode-$version-universal.vsix"
+            bunx vsce package --no-dependencies --skip-license $pre -o "../../artifacts/extensions/mdrs-vscode-$version-universal.vsix"
       - run:
           name: Package the Zed extension source
           command: |
