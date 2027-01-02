@@ -1,7 +1,7 @@
 [package]
 name = "mdrs"
 version = "0.1.0-alpha.20270102.1"
-authors = ["Farhan Kurnia Pratama <farhnkrnapratma@gmail.com>"]
+authors = ["Farhan Kurnia Pratama <contact@fkp.my.id>"]
 edition = "2024"
 description = "Renderer for MDRS (Markdown Rich Syntax), a superset of Markdown with callouts, tabs, math, diagrams and variables"
 readme = "README.md"
