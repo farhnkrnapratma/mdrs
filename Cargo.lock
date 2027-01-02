@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "mdrs"
-version = "0.1.0-alpha.20270104.1"
+version = "0.1.0-alpha.20270102.1"
 dependencies = [
  "criterion",
  "crossbeam-channel",
@@ -903,9 +903,9 @@ dependencies = [
 
 [[package]]
 name = "pelers"
-version = "0.1.0-alpha.5"
+version = "0.1.0-alpha.20270102.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68a45fed8a191fa6a5460d782b26a6a277a7ccf02ab723e92e88b5d1fc4ada41"
+checksum = "74ad40cd3aba17045dda17a0fe24a1e331575942ff4c143f7250c7dfa9cfdeb4"
 dependencies = [
  "jiff",
  "js-sys",

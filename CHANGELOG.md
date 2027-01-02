@@ -4,7 +4,7 @@ All notable changes to MDRS are recorded here: the `mdrs` crate, `@mdrs/mdrs`, `
 
 ## [Unreleased]
 
-## [0.1.0-alpha.20270104.1] - 2027-01-04
+## [0.1.0-alpha.20270102.1] - 2027-01-02
 
 The first release of MDRS (Markdown Rich Syntax): a superset of Markdown with rich blocks, math, diagrams and live data, rendered to safe HTML by one Rust renderer.
 
@@ -18,5 +18,5 @@ The first release of MDRS (Markdown Rich Syntax): a superset of Markdown with ri
 - Assistant support: an agent skill and the MCP server `@mdrs/mcp`.
 - Documentation: getting started, guides, the language server, the syntax reference (which is the specification), the API and option reference, limits, troubleshooting, and notes on security and compatibility.
 
-[Unreleased]: https://github.com/farhnkrnapratma/mdrs/compare/v0.1.0-alpha.20270104.1...develop
-[0.1.0-alpha.20270104.1]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.20270104.1
+[Unreleased]: https://github.com/farhnkrnapratma/mdrs/compare/v0.1.0-alpha.20270102.1...develop
+[0.1.0-alpha.20270102.1]: https://github.com/farhnkrnapratma/mdrs/releases/tag/v0.1.0-alpha.20270102.1

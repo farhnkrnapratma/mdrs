@@ -45,7 +45,7 @@ Zed builds extensions from source. To release one, point the `mdrs` submodule of
 [mdrs]
 submodule = "extensions/mdrs"
 path = "extensions/zed"
-version = "0.1.301"
+version = "0.1.101"
 ```
 
 ## Develop
