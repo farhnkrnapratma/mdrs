@@ -37,6 +37,10 @@ pub struct ImportedPost {
     pub error: Option<String>,
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a constant pattern; every frontmatter test compiles it"
+)]
 fn frontmatter_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -55,7 +59,7 @@ pub fn extract_frontmatter(markdown: &str) -> Frontmatter<'_> {
             error: None,
         };
     };
-    let whole = found.get(0).expect("match");
+    let end = found.get(0).map_or(0, |whole| whole.end());
     let yaml = found.get(1).map_or("", |inner| inner.as_str());
     let parsed = if yaml.trim_matches(crate::define::is_js_space).is_empty() {
         Ok(Value::Object(Map::new()))
@@ -70,7 +74,7 @@ pub fn extract_frontmatter(markdown: &str) -> Frontmatter<'_> {
     match parsed {
         Ok(Value::Object(data)) => Frontmatter {
             data: Some(data),
-            body: &markdown[whole.end()..],
+            body: &markdown[end..],
             error: None,
         },
         Ok(_) => invalid("Frontmatter must be a YAML mapping of keys to values.".to_owned()),
@@ -152,6 +156,15 @@ enum Frame {
     Map(Map<String, Value>, Option<String>, usize),
 }
 
+impl Frame {
+    fn into_value(self) -> (Value, usize) {
+        match self {
+            Self::Seq(items, anchor) => (Value::Array(items), anchor),
+            Self::Map(map, _, anchor) => (Value::Object(map), anchor),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Builder {
     stack: Vec<Frame>,
@@ -194,7 +207,7 @@ fn core_number(text: &str) -> Option<f64> {
     if let Some(hex) = text.strip_prefix("0x") {
         return (!hex.is_empty() && hex.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| {
             hex.bytes().fold(0.0, |sum, byte| {
-                sum * 16.0 + f64::from((byte as char).to_digit(16).expect("hex"))
+                sum * 16.0 + f64::from((byte as char).to_digit(16).unwrap_or(0))
             })
         });
     }
@@ -324,18 +337,19 @@ impl Builder {
                 *key = Some(name);
             }
             Some(Frame::Map(map, key, _)) => {
-                map.insert(key.take().expect("a key"), value);
+                if let Some(name) = key.take() {
+                    map.insert(name, value);
+                }
             }
         }
     }
 
     fn close(&mut self, mark: Marker) {
         // `open` pushes a frame for every start event, so an end event always has one.
-        let value = match self.stack.pop().expect("balanced events") {
-            Frame::Seq(items, anchor) => (Value::Array(items), anchor),
-            Frame::Map(map, _, anchor) => (Value::Object(map), anchor),
-        };
-        self.add(value.0, value.1, mark);
+        if let Some(frame) = self.stack.pop() {
+            let (value, anchor) = frame.into_value();
+            self.add(value, anchor, mark);
+        }
     }
 }
 

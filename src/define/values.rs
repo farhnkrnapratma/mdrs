@@ -42,7 +42,9 @@ impl Value {
             }
             Self::Number(value) if value.is_finite() => output.push_str(&js_number(*value)),
             Self::Number(_) => output.push_str("null"),
-            Self::Bool(value) => write!(output, "{value}").unwrap(),
+            Self::Bool(value) => {
+                let _ = write!(output, "{value}");
+            }
             Self::Array(items) => {
                 output.push('[');
                 for (index, item) in items.iter().enumerate() {
@@ -113,9 +115,9 @@ pub(crate) fn js_number(value: f64) -> String {
     }
     let sign = if value < 0.0 { "-" } else { "" };
     let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').expect("scientific notation");
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let exponent: i32 = exponent.parse().expect("exponent");
+    let exponent: i32 = exponent.parse().unwrap_or(0);
     let count = digits.len() as i32;
     let point = exponent + 1;
     let body = if count <= point && point <= 21 {

@@ -364,6 +364,10 @@ pub fn extract_define_block(markdown: &str) -> DefineBlock {
     DefineBlock { raw, body, errors }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a constant pattern; the define tests compile it"
+)]
 fn calls_get(text: &str) -> bool {
     static GET_CALL: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     GET_CALL

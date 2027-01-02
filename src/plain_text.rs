@@ -70,6 +70,10 @@ pub fn decode_html_entities(text: &str) -> String {
         })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constant patterns; the plain text tests compile each one"
+)]
 fn pattern(cell: &'static OnceLock<Regex>, source: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(source).expect("plain text pattern"))
 }
@@ -249,6 +253,10 @@ pub fn markdown_to_plain_text(markdown: &str) -> String {
         .iter()
         .zip(&CELLS)
         .fold(text, |text, ((source, with), cell)| {
+            #[expect(
+                clippy::expect_used,
+                reason = "constant patterns; the plain text tests run each step"
+            )]
             let regex =
                 cell.get_or_init(|| Regex::new(&js_pattern(source)).expect("plain text pattern"));
             if source.ends_with('$') {

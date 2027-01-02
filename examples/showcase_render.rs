@@ -1,3 +1,7 @@
+#![allow(
+    clippy::expect_used,
+    reason = "a bench and an example may stop on bad input"
+)]
 use std::env;
 use std::fs;
 

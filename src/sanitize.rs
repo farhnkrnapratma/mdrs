@@ -347,9 +347,11 @@ fn push_attr(out: &mut String, name: &str, value: &str) {
     out.push_str(name);
     out.push_str("=\"");
     let mut rest = value;
-    while let Some(at) = rest.find(['&', '<', '>', '"', '\'']) {
+    while let Some((at, ch)) = rest
+        .char_indices()
+        .find(|&(_, ch)| matches!(ch, '&' | '<' | '>' | '"' | '\''))
+    {
         out.push_str(&rest[..at]);
-        let ch = rest[at..].chars().next().expect("a matched character");
         push_escaped(out, ch);
         rest = &rest[at + 1..];
     }
@@ -890,14 +892,16 @@ pub(crate) fn sanitize_html(html: &str) -> String {
         }
         if let Some((tag, used)) = match_close_tag(rest) {
             index += used;
-            if counts.get(&tag).is_some_and(|&count| count > 0) {
-                let position = open
-                    .iter()
-                    .rposition(|(name, _)| *name == tag)
-                    .expect("counted element is open");
-                while open.len() > position {
-                    let (name, _) = open.pop().expect("open element");
-                    *counts.get_mut(&name).expect("counted element") -= 1;
+            let counted = counts.get(&tag).is_some_and(|&count| count > 0);
+            // Check the count first, so a stray close tag never scans the open elements.
+            let position = counted
+                .then(|| open.iter().rposition(|(name, _)| *name == tag))
+                .flatten();
+            if let Some(position) = position {
+                for (name, _) in open.drain(position..).rev() {
+                    if let Some(count) = counts.get_mut(&name) {
+                        *count -= 1;
+                    }
                     let _ = write!(out, "</{}>", svg_case(&name));
                 }
             }

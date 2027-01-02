@@ -10,6 +10,14 @@ description = "Zed extension for MDRS: starts mdrs-language-server"
 crate-type = ["cdylib"]
 path = "src/lib.rs"
 
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+
 [dependencies]
 sha2 = "0.11.3"
 zed_extension_api = "0.7.0"

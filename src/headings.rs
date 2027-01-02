@@ -9,6 +9,10 @@ use crate::define::is_js_space;
 use crate::plain_text::decode_html_entities;
 use crate::sanitize::decode_entities;
 
+#[expect(
+    clippy::expect_used,
+    reason = "constant patterns; the heading tests compile each one"
+)]
 fn re(cell: &'static OnceLock<Regex>, source: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(source).expect("heading pattern"))
 }
@@ -42,7 +46,7 @@ pub(crate) fn replace_katex_with_source(html: &str) -> String {
         let mut depth = 0i32;
         let end = span_tag.captures_iter(&html[start..]).find_map(|tag| {
             depth += if tag[1].is_empty() { 1 } else { -1 };
-            (depth == 0).then(|| start + tag.get(0).expect("tag").end())
+            (depth == 0).then(|| start + tag.get(0).map_or(0, |whole| whole.end()))
         });
         let Some(end) = end else {
             output.push_str(&html[start..]);
@@ -64,8 +68,8 @@ fn slug(content: &str) -> String {
     let slug = re!(r"[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc} -]")
         .replace_all(&lower, "")
         .replace(' ', "-");
-    String::from_utf8(crate::kernel::slug::id_bytes(slug.as_bytes()))
-        .expect("dropping ASCII bytes keeps UTF-8 valid")
+    // Dropping ASCII bytes keeps UTF-8 valid, so this never replaces anything.
+    String::from_utf8_lossy(&crate::kernel::slug::id_bytes(slug.as_bytes())).into_owned()
 }
 
 struct Heading<'a> {
@@ -80,14 +84,14 @@ fn next_heading(html: &str, from: usize) -> Option<Heading<'_>> {
     let opening = re!(r"(?i)<h([1-6])([^>]*)>");
     let mut search = from;
     while let Some(found) = opening.captures_at(html, search) {
-        let whole = found.get(0).expect("match");
+        let Some(whole) = found.get(0) else { break };
         let level = found[1].as_bytes()[0];
         let rest = &html[whole.end()..];
         let line = rest.find(is_line_break).map_or(rest, |at| &rest[..at]);
         if let Some(close) = find_ci(line, &format!("</h{}>", level as char)) {
             return Some(Heading {
                 level: level - b'0',
-                attrs: found.get(2).expect("attrs").as_str(),
+                attrs: found.get(2).map_or("", |attrs| attrs.as_str()),
                 content: &rest[..close],
                 start: whole.start(),
                 end: whole.end() + close + 5,
@@ -187,7 +191,7 @@ pub(crate) fn extract_headings(html: &str) -> Vec<HeadingItem> {
     let mut headings = Vec::new();
     let mut search = 0;
     while let Some(found) = opening.captures_at(html, search) {
-        let whole = found.get(0).expect("match");
+        let Some(whole) = found.get(0) else { break };
         let rest = &html[whole.end()..];
         let Some(close) = find_ci(rest, &format!("</h{}>", &found[1])) else {
             search = whole.start() + 1;
@@ -195,7 +199,7 @@ pub(crate) fn extract_headings(html: &str) -> Vec<HeadingItem> {
         };
         search = whole.end() + close + 5;
         let tag = whole.as_str();
-        let opening_tag = &tag[..=tag.find('>').expect("tag end")];
+        let opening_tag = tag.find('>').map_or(tag, |end| &tag[..=end]);
         if hidden.is_match(opening_tag) {
             continue;
         }
@@ -214,7 +218,7 @@ pub(crate) fn extract_headings(html: &str) -> Vec<HeadingItem> {
 pub(crate) fn prefix_hash_links(html: &str) -> String {
     let ids: FxHashSet<&str> = re!(r#"[\s\x{FEFF}]id="([^"]+)""#)
         .captures_iter(html)
-        .map(|found| found.get(1).expect("id").as_str())
+        .filter_map(|found| found.get(1).map(|id| id.as_str()))
         .collect();
     re!(r#"(?i)(<a(?-u:\b)[^>]*[\s\x{FEFF}]href=")#([^"]+)""#)
         .replace_all(html, |found: &Captures| {
