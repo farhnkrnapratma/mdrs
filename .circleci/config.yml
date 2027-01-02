@@ -739,7 +739,7 @@ jobs:
           command: |
             case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
             for vsix in artifacts/extensions/mdrs-vscode-*.vsix; do
-              bunx --bun @vscode/vsce@4.1.1 publish $pre --azure-credential --packagePath "$vsix"
+              bunx --bun @vscode/vsce@4.1.1 publish $pre --skip-duplicate --azure-credential --packagePath "$vsix"
             done
       - run:
           name: Publish to Open VSX
@@ -750,7 +750,7 @@ jobs:
             fi
             case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
             for vsix in artifacts/extensions/mdrs-vscode-*.vsix; do
-              bunx --bun ovsx@1.5.0 publish $pre --packagePath "$vsix" --pat "$OVSX_PAT"
+              bunx --bun ovsx@1.5.0 publish $pre --skip-duplicate --packagePath "$vsix" --pat "$OVSX_PAT"
             done
 
   azure-whoami:
