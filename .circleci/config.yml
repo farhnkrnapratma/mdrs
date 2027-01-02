@@ -558,6 +558,24 @@ jobs:
                 -H "X-GitHub-Api-Version: 2022-11-28" \
                 --data @- \
                 "$api" > /dev/null
+      - run:
+          name: Attach the language server and the extensions
+          command: |
+            api=https://api.github.com/repos/farhnkrnapratma/mdrs/releases
+            auth="Authorization: Bearer $GITHUB_TOKEN"
+            release=$(curl -fsS -H "$auth" "$api/tags/$CIRCLE_TAG")
+            id=$(echo "$release" | jq -r .id)
+            for file in artifacts/release/* artifacts/extensions/*; do
+              name=$(basename "$file")
+              # A rerun of the tag skips the assets it already attached.
+              if echo "$release" | jq -e --arg n "$name" '.assets[] | select(.name == $n)' > /dev/null; then
+                echo "$name is already attached"
+                continue
+              fi
+              curl -fsS -X POST -H "$auth" -H "Content-Type: application/octet-stream" \
+                --data-binary @"$file" \
+                "https://uploads.github.com/repos/farhnkrnapratma/mdrs/releases/$id/assets?name=$name" > /dev/null
+            done
 
   publish:
     executor: rust
@@ -630,6 +648,10 @@ jobs:
       - store_artifacts:
           path: artifacts/release
           destination: language-server
+      - persist_to_workspace:
+          root: .
+          paths:
+            - artifacts/release
 
   extensions:
     executor: rust
@@ -692,7 +714,7 @@ jobs:
           command: |
             version=$(cat extensions/zed/src/server_version.txt)
             tar -czf "artifacts/extensions/mdrs-zed-$version.tar.gz" -C extensions zed
-            (cd artifacts/extensions && sha256sum *.vsix *.tar.gz > SHA256SUMS)
+            (cd artifacts/extensions && sha256sum *.vsix *.tar.gz > SHA256SUMS-extensions)
       - store_artifacts:
           path: artifacts/extensions
           destination: extensions
@@ -717,7 +739,7 @@ jobs:
           command: |
             case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
             for vsix in artifacts/extensions/mdrs-vscode-*.vsix; do
-              bunx --bun @vscode/vsce@4.1.1 publish $pre --azure-credential --packagePath "$vsix"
+              bunx --bun @vscode/vsce@4.1.1 publish $pre --skip-duplicate --azure-credential --packagePath "$vsix"
             done
       - run:
           name: Publish to Open VSX
@@ -728,7 +750,7 @@ jobs:
             fi
             case "$CIRCLE_TAG" in *-*) pre=--pre-release ;; *) pre= ;; esac
             for vsix in artifacts/extensions/mdrs-vscode-*.vsix; do
-              bunx --bun ovsx@1.5.0 publish $pre --packagePath "$vsix" --pat "$OVSX_PAT"
+              bunx --bun ovsx@1.5.0 publish $pre --skip-duplicate --packagePath "$vsix" --pat "$OVSX_PAT"
             done
 
   azure-whoami:
@@ -815,6 +837,7 @@ workflows:
           context: github-release
           requires:
             - publish
+            - extensions-release
           filters: *release-builds
       - extensions-release:
           requires:
